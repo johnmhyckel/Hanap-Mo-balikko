@@ -1,0 +1,429 @@
+{% extends "base.html" %}
+{% set active_page = "found" if item.status == "found" else "lost" %}
+
+{% block title %}{{ item.name }} — HanapMo, BalikKo{% endblock %}
+{% block page_title %}Item Details{% endblock %}
+
+{% block topbar_center %}
+  <a href="{{ url_for('search') }}?q=" class="btn btn-ghost btn-sm">
+    <span aria-hidden="true">&#8592;</span> Back to Search
+  </a>
+{% endblock %}
+
+{% block content %}
+
+<div class="item-detail-grid">
+
+  <!-- ── Left: Gallery + Info ── -->
+  <div style="display:flex;flex-direction:column;gap:var(--gap-lg);">
+
+    <!-- Gallery -->
+    <div class="item-gallery" id="gallery-main">
+      {% if item.img %}
+      <img
+        src="{{ item.img }}"
+        alt="Photo of {{ item.name }}"
+        loading="eager"
+      />
+      {% else %}
+      <div class="item-gallery-placeholder" aria-label="No photo available">
+        &#128247;
+      </div>
+      {% endif %}
+      <div class="item-gallery-badge">
+        <span class="badge {% if item.status == 'found' %}badge-found{% elif item.status == 'matched' %}badge-matched{% else %}badge-lost{% endif %}">
+          {% if item.status == 'found' %}&#10003; Found
+          {% elif item.status == 'matched' %}&#10024; Matched
+          {% else %}&#128148; Lost
+          {% endif %}
+        </span>
+      </div>
+    </div>
+
+    <!-- Item core info -->
+    <div class="card card-pad">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:var(--gap-md);flex-wrap:wrap;margin-bottom:var(--gap-md);">
+        <div>
+          <h2 class="item-detail-title">{{ item.name }}</h2>
+          <div class="item-detail-meta-row">
+            <span><span aria-hidden="true">&#127991;</span> {{ item.category }}</span>
+            <span><span aria-hidden="true">&#128205;</span> {{ item.location }}</span>
+            <span><span aria-hidden="true">&#128197;</span> {{ item.date }}</span>
+            <span><span aria-hidden="true">&#128336;</span> Reported {{ item.ago }}</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:var(--gap-sm);flex-shrink:0;">
+          <button class="btn btn-secondary btn-sm" id="save-btn" onclick="toggleSave(this)" aria-pressed="false" aria-label="Save this item to watchlist">
+            <span aria-hidden="true" id="save-icon">&#9825;</span>
+            <span id="save-label">Save Item</span>
+          </button>
+          <button class="btn btn-secondary btn-sm" onclick="shareItem()" aria-label="Share this item">
+            <span aria-hidden="true">&#128279;</span>
+            Share
+          </button>
+        </div>
+      </div>
+
+      <!-- Description -->
+      <div style="margin-bottom:var(--gap-lg);">
+        <h3 style="font-size:var(--text-sm);font-weight:700;color:var(--slate-700);margin-bottom:var(--gap-sm);">Item Description</h3>
+        <div class="item-detail-desc">
+          {{ item.description or "No additional description provided. Contact the reporter for more details." }}
+        </div>
+      </div>
+
+      <!-- Reporter -->
+      <div>
+        <h3 style="font-size:var(--text-sm);font-weight:700;color:var(--slate-700);margin-bottom:var(--gap-sm);">Reported By</h3>
+        <div class="item-reporter-card">
+          <div class="item-reporter-avatar" aria-hidden="true">
+            {{ item.reporter[0] if item.reporter else "?" }}
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div class="item-reporter-name">{{ item.reporter }}</div>
+            <div class="item-reporter-role">Community Member &nbsp;&middot;&nbsp; Joined 2025</div>
+          </div>
+          <span class="item-reporter-badge">&#10003; Verified</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Match confidence (shown when there's a match) -->
+    {% if item.match %}
+    <div class="card card-pad" role="note" aria-label="Match confidence details">
+      <h3 style="font-size:var(--text-md);font-weight:700;color:var(--slate-800);margin-bottom:var(--gap-md);">
+        <span aria-hidden="true">&#10024;</span> Match Confidence
+      </h3>
+      <div class="match-meter" style="margin-bottom:var(--gap-md);">
+        <div class="match-meter-label">
+          <span>Overall Match Score</span>
+          <span style="color:var(--green-600);">92%</span>
+        </div>
+        <div class="match-meter-bar" role="progressbar" aria-valuenow="92" aria-valuemin="0" aria-valuemax="100" aria-label="92% match confidence">
+          <div class="match-meter-fill" style="width:92%;"></div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--gap-sm);">
+        {% for factor in [
+          ("Item Category", "100%", True),
+          ("Location", "87%", True),
+          ("Date Range", "90%", True),
+          ("Description", "78%", False)
+        ] %}
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--slate-50);border-radius:var(--radius-sm);border:1px solid var(--color-border);font-size:var(--text-xs);">
+          <span style="color:var(--slate-600);">{{ factor[0] }}</span>
+          <span style="font-weight:700;color:{% if factor[2] %}var(--green-600){% else %}var(--amber-500){% endif %};">
+            {{ factor[1] }}
+          </span>
+        </div>
+        {% endfor %}
+      </div>
+      <p style="font-size:var(--text-xs);color:var(--slate-400);margin-top:var(--gap-sm);line-height:1.5;">
+        Match scores are calculated automatically based on category, location proximity, date, and description similarity. Final verification is done by both parties.
+      </p>
+    </div>
+    {% endif %}
+
+    <!-- Map placeholder -->
+    <div class="card card-pad">
+      <h3 style="font-size:var(--text-md);font-weight:700;color:var(--slate-800);margin-bottom:var(--gap-md);">
+        <span aria-hidden="true">&#128506;</span> Last Known Location
+      </h3>
+      <div
+        style="height:180px;background:var(--slate-100);border-radius:var(--radius-md);border:1px solid var(--color-border);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--slate-400);"
+        role="img"
+        aria-label="Map showing location: {{ item.location }}"
+      >
+        <span style="font-size:36px;" aria-hidden="true">&#128506;</span>
+        <span style="font-size:var(--text-sm);font-weight:600;color:var(--slate-600);">{{ item.location }}</span>
+        <span style="font-size:var(--text-xs);">Interactive map coming soon</span>
+      </div>
+    </div>
+
+  </div><!-- /.left col -->
+
+  <!-- ── Right: Claim Card ── -->
+  <div>
+    <div class="claim-card">
+
+      <div class="claim-card-header">
+        <div class="claim-card-header-title">
+          {% if item.status == 'found' %}
+            &#128269; Claim This Item
+          {% elif item.status == 'matched' %}
+            &#10024; Confirm Your Match
+          {% else %}
+            &#128148; This Item is Lost
+          {% endif %}
+        </div>
+        <div class="claim-card-header-sub">
+          {% if item.status == 'found' %}
+            Is this yours? Verify your ownership to begin the return process.
+          {% elif item.status == 'matched' %}
+            A match has been suggested. Confirm to proceed with return.
+          {% else %}
+            Help find the owner — share or report if you've seen it.
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="claim-card-body">
+
+        {% if item.status in ['found', 'matched'] %}
+
+        <!-- Delivery method -->
+        <div class="form-group">
+          <label class="form-label" for="delivery-method">
+            Return Method
+          </label>
+          <select class="form-select" id="delivery-method" onchange="updateFees(this.value)" aria-label="Choose how you will receive the item">
+            <option value="pickup">&#128205; Arrange Pickup (Free)</option>
+            <option value="delivery">&#128230; Request Delivery (+₱150)</option>
+            <option value="dropoff">&#128188; Drop-off at Hub (+₱50)</option>
+          </select>
+        </div>
+
+        <!-- Fee breakdown -->
+        <div class="fee-breakdown" id="fee-breakdown" aria-label="Fee summary">
+          <div class="fee-row">
+            <span>Service Fee</span>
+            <span>₱0.00</span>
+          </div>
+          <div class="fee-row" id="delivery-fee-row" style="display:none;">
+            <span>Delivery Fee</span>
+            <span id="delivery-fee-amount">₱0.00</span>
+          </div>
+          <div class="fee-row">
+            <span>Platform Fee</span>
+            <span>₱25.00</span>
+          </div>
+          <div class="fee-row total">
+            <span>Total</span>
+            <span id="total-amount">₱25.00</span>
+          </div>
+        </div>
+
+        <!-- Payment method — icon + label, never icon only -->
+        <div class="form-group">
+          <p class="form-label" id="payment-label">Pay With</p>
+          <div class="payment-methods" role="group" aria-labelledby="payment-label">
+            <button
+              class="payment-method-btn active"
+              onclick="selectPayment(this)"
+              aria-pressed="true"
+              aria-label="Pay with GCash"
+              type="button"
+            >
+              <span class="pm-icon" aria-hidden="true">&#128179;</span>
+              GCash
+            </button>
+            <button
+              class="payment-method-btn"
+              onclick="selectPayment(this)"
+              aria-pressed="false"
+              aria-label="Pay with PayMaya"
+              type="button"
+            >
+              <span class="pm-icon" aria-hidden="true">&#128184;</span>
+              PayMaya
+            </button>
+            <button
+              class="payment-method-btn"
+              onclick="selectPayment(this)"
+              aria-pressed="false"
+              aria-label="Pay with Cash on pickup"
+              type="button"
+            >
+              <span class="pm-icon" aria-hidden="true">&#128181;</span>
+              Cash
+            </button>
+          </div>
+        </div>
+
+        <hr class="claim-divider" />
+
+        <!-- Proof of ownership note -->
+        <div style="background:var(--blue-50);border:1px solid var(--blue-100);border-radius:var(--radius-md);padding:12px;margin-bottom:var(--gap-md);">
+          <p style="font-size:var(--text-xs);color:var(--blue-700);line-height:1.6;">
+            <strong>&#128274; Ownership Verification</strong><br>
+            You will be asked to provide proof of ownership (receipt, photo, or unique description) before the claim is confirmed. Details are encrypted and only shared with the reporter.
+          </p>
+        </div>
+
+        <!-- Primary CTA -->
+        <button
+          class="btn btn-primary w-full"
+          style="justify-content:center;font-size:var(--text-md);"
+          onclick="startClaim()"
+          id="claim-btn"
+          type="button"
+        >
+          <span aria-hidden="true">&#128269;</span>
+          Start Claim Process
+        </button>
+
+        <button
+          class="btn btn-secondary w-full"
+          style="justify-content:center;margin-top:var(--gap-sm);"
+          type="button"
+          onclick="contactReporter()"
+        >
+          <span aria-hidden="true">&#128172;</span>
+          Message the Reporter
+        </button>
+
+        {% else %}
+        <!-- Lost item — no claim, different actions -->
+        <div style="background:var(--amber-50);border:1px solid #fde68a;border-radius:var(--radius-md);padding:var(--gap-md);margin-bottom:var(--gap-md);">
+          <p style="font-size:var(--text-sm);color:#92400e;line-height:1.6;">
+            <strong>&#128269; Still Searching</strong><br>
+            This item has been reported as lost and is currently being searched for. If you've found it, report it to help the owner.
+          </p>
+        </div>
+        <a
+          href="{{ url_for('report') }}?type=found"
+          class="btn btn-primary w-full"
+          style="justify-content:center;font-size:var(--text-md);"
+        >
+          <span aria-hidden="true">&#128197;</span>
+          I Found This Item
+        </a>
+        <button
+          class="btn btn-secondary w-full"
+          style="justify-content:center;margin-top:var(--gap-sm);"
+          type="button"
+          onclick="contactReporter()"
+        >
+          <span aria-hidden="true">&#128172;</span>
+          Contact the Owner
+        </button>
+        {% endif %}
+
+        
+        <div class="claim-secure-note">
+          <span aria-hidden="true">&#128737;</span>
+          Secured by end-to-end encryption
+        </div>
+
+      </div><!-- /.claim-card-body -->
+    </div><!-- /.claim-card -->
+
+    <!-- Report concern -->
+    <div style="margin-top:var(--gap-md);text-align:center;">
+      <button
+        style="font-size:var(--text-xs);color:var(--slate-400);background:none;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:4px;"
+        onclick="showToast('Your concern has been submitted. We will review this report.', 'info')"
+        type="button"
+      >
+        <span aria-hidden="true">&#9888;</span>
+        Report a concern with this item
+      </button>
+    </div>
+
+  </div><!-- /.right col -->
+
+</div><!-- /.item-detail-grid -->
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  /* ── Fee calculator ── */
+  var fees = { pickup: 0, delivery: 150, dropoff: 50 };
+
+  function updateFees(method) {
+    var feeRow    = document.getElementById('delivery-fee-row');
+    var feeAmt    = document.getElementById('delivery-fee-amount');
+    var totalEl   = document.getElementById('total-amount');
+    var extra     = fees[method] || 0;
+    var platform  = 25;
+    var total     = platform + extra;
+
+    if (extra > 0) {
+      feeRow.style.display = '';
+      feeAmt.textContent   = '₱' + extra.toFixed(2);
+    } else {
+      feeRow.style.display = 'none';
+    }
+    totalEl.textContent = '₱' + total.toFixed(2);
+  }
+
+  /* ── Payment method toggle ── */
+  function selectPayment(btn) {
+    document.querySelectorAll('.payment-method-btn').forEach(function (b) {
+      b.classList.remove('active');
+      b.setAttribute('aria-pressed', 'false');
+    });
+    btn.classList.add('active');
+    btn.setAttribute('aria-pressed', 'true');
+  }
+
+  /* ── Save / watchlist toggle ── */
+  function toggleSave(btn) {
+    var saved   = btn.getAttribute('aria-pressed') === 'true';
+    var icon    = document.getElementById('save-icon');
+    var label   = document.getElementById('save-label');
+    btn.setAttribute('aria-pressed', String(!saved));
+    if (!saved) {
+      icon.textContent  = '&#9829;';
+      icon.innerHTML    = '&#9829;';
+      label.textContent = 'Saved';
+      btn.style.color   = 'var(--red-400)';
+      showToast('Item saved to your watchlist.', 'success');
+    } else {
+      icon.innerHTML    = '&#9825;';
+      label.textContent = 'Save Item';
+      btn.style.color   = '';
+      showToast('Item removed from watchlist.', 'info');
+    }
+  }
+
+  /* ── Share ── */
+  function shareItem() {
+    if (navigator.share) {
+      navigator.share({
+        title: document.title,
+        url:   window.location.href
+      }).catch(function () {});
+    } else {
+      navigator.clipboard.writeText(window.location.href).then(function () {
+        showToast('Link copied to clipboard.', 'success');
+      });
+    }
+  }
+
+  /* ── Claim flow ── */
+  function startClaim() {
+    var btn = document.getElementById('claim-btn');
+    btn.disabled     = true;
+    btn.innerHTML    = '&#9203; Processing…';
+    btn.style.opacity = '0.75';
+    /* Simulate async — in production this would submit the claim */
+    setTimeout(function () {
+      showToast('Claim started! Check your messages for next steps.', 'success');
+      btn.disabled     = false;
+      btn.innerHTML    = '&#10003; Claim Submitted';
+      btn.style.opacity = '';
+      btn.classList.replace('btn-primary', 'btn-secondary');
+    }, 1800);
+  }
+
+  /* ── Contact reporter ── */
+  function contactReporter() {
+    showToast('Opening secure message thread…', 'info');
+  }
+
+  /* ── Animate match meter on load ── */
+  (function animateMeter() {
+    var fill = document.querySelector('.match-meter-fill');
+    if (!fill) return;
+    var target = fill.style.width;
+    fill.style.width = '0%';
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        fill.style.width = target;
+      });
+    });
+  })();
+</script>
+{% endblock %}

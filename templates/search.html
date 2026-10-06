@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+{% set active_page = active_page or "found" %}
+
+{% block title %}
+  {% if query %}Search: {{ query }}{% else %}Browse Items{% endif %} — HanapMo, BalikKo
+{% endblock %}
+{% block page_title %}{% endblock %}
+
+{% block topbar_center %}
+<div class="topbar-search-wrap">
+  <form action="{{ url_for('search') }}" method="get" role="search" aria-label="Search items">
+    <div class="search-input-wrap">
+      <span class="search-icon" aria-hidden="true">&#128269;</span>
+      <input
+        type="search"
+        name="q"
+        value="{{ query }}"
+        placeholder="Search lost or found items…"
+        aria-label="Search for lost or found items"
+        autofocus
+      />
+      <button type="submit" class="search-submit" aria-label="Run search">
+        Search Items
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── Filters row ── -->
+<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--gap-md);margin-bottom:var(--gap-md);">
+
+  <div class="filter-chips" role="group" aria-label="Filter by category" style="margin-bottom:0;">
+    <button class="chip active" onclick="setChip(this)" aria-pressed="true">
+      <span aria-hidden="true">&#9783;</span> All Categories
+    </button>
+    <button class="chip" onclick="setChip(this)" aria-pressed="false">
+      <span aria-hidden="true">&#128241;</span> Electronics
+    </button>
+    <button class="chip" onclick="setChip(this)" aria-pressed="false">
+      <span aria-hidden="true">&#127873;</span> Bags &amp; Wallets
+    </button>
+    <button class="chip" onclick="setChip(this)" aria-pressed="false">
+      <span aria-hidden="true">&#128205;</span> Within 5 km
+    </button>
+    <button class="chip" onclick="setChip(this)" aria-pressed="false">
+      <span aria-hidden="true">&#128197;</span> Last 7 Days
+    </button>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:var(--gap-sm);flex-shrink:0;">
+    <!-- View toggle — icon + label, never icon only -->
+    <div class="view-toggle" role="group" aria-label="Switch view mode">
+      <button
+        class="view-toggle-btn active"
+        id="view-grid"
+        onclick="setView('grid', this)"
+        aria-label="Grid view"
+        aria-pressed="true"
+      >
+        <span class="vt-icon" aria-hidden="true">&#9783;</span>
+        <span>Grid</span>
+      </button>
+      <button
+        class="view-toggle-btn"
+        id="view-list"
+        onclick="setView('list', this)"
+        aria-label="List view"
+        aria-pressed="false"
+      >
+        <span class="vt-icon" aria-hidden="true">&#9776;</span>
+        <span>List</span>
+      </button>
+    </div>
+
+    <button class="btn btn-secondary btn-sm" id="filters-btn" onclick="toggleFilters(this)" aria-expanded="false" aria-controls="advanced-filters">
+      <span aria-hidden="true">&#9638;</span> More Filters
+    </button>
+  </div>
+</div>
+
+<!-- Advanced filters panel (toggled) -->
+<div id="advanced-filters" hidden style="margin-bottom:var(--gap-md);">
+  <div class="card card-pad" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:var(--gap-md);">
+    <div class="form-group" style="margin-bottom:0;">
+      <label class="form-label" for="filter-status">Status</label>
+      <select class="form-select" id="filter-status">
+        <option value="">All Statuses</option>
+        <option>Lost</option>
+        <option>Found</option>
+        <option>Matched</option>
+      </select>
+    </div>
+    <div class="form-group" style="margin-bottom:0;">
+      <label class="form-label" for="filter-date-from">Date From</label>
+      <input class="form-input" type="date" id="filter-date-from" />
+    </div>
+    <div class="form-group" style="margin-bottom:0;">
+      <label class="form-label" for="filter-date-to">Date To</label>
+      <input class="form-input" type="date" id="filter-date-to" />
+    </div>
+    <div class="form-group" style="margin-bottom:0;">
+      <label class="form-label" for="filter-location">Location</label>
+      <input class="form-input" type="text" id="filter-location" placeholder="e.g. SM City CDO" />
+    </div>
+    <div style="display:flex;align-items:flex-end;">
+      <button class="btn btn-primary w-full" style="justify-content:center;">
+        <span aria-hidden="true">&#128269;</span> Apply Filters
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Results meta ── -->
+<div class="results-meta" aria-live="polite" aria-atomic="true">
+  {% if query %}
+    Showing <strong>{{ items|length }} result{{ 's' if items|length != 1 }}</strong> for
+    <strong>&ldquo;{{ query }}&rdquo;</strong>
+  {% else %}
+    Showing <strong>{{ items|length }} item{{ 's' if items|length != 1 }}</strong>
+  {% endif %}
+</div>
+
+<!-- ── Results grid ── -->
+<div class="items-grid" id="search-real" aria-label="Search results" aria-live="polite">
+  {% for item in items %}
+  <article class="item-card {% if item.match %}item-card-match{% endif %}">
+    {% if item.img %}
+    <div style="position:relative;">
+      <img
+        src="{{ item.img }}"
+        alt="{{ item.name }}"
+        class="item-card-img"
+        loading="lazy"
+      />
+      <span
+        class="badge {% if item.status == 'found' %}badge-found{% else %}badge-lost{% endif %}"
+        style="position:absolute;top:10px;left:10px;"
+      >
+        {% if item.status == 'found' %}&#10003; Found{% else %}&#128148; Lost{% endif %}
+      </span>
+      {% if item.match %}
+      <button
+        class="icon-btn"
+        style="position:absolute;top:10px;right:10px;background:rgba(253,253,255,.9);"
+        aria-label="Save {{ item.name }} to your watchlist"
+      >&#9825;</button>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="item-card-img-placeholder" aria-hidden="true">&#128247;</div>
+    {% endif %}
+
+    <div class="item-card-body">
+      {% if item.match %}
+      <div class="strong-match-label">
+        <span aria-hidden="true">&#10024;</span> Strong Match for Your Report
+      </div>
+      {% endif %}
+      <div class="item-card-name">{{ item.name }}</div>
+      <div class="item-card-meta">
+        <span aria-hidden="true">&#128205;</span>
+        <span>{{ item.location }}</span>
+      </div>
+      <div class="item-card-meta">
+        <span aria-hidden="true">&#128336;</span>
+        <span>{{ item.ago }}</span>
+      </div>
+      <div class="item-card-footer">
+        <div class="item-card-reporter">
+          <div class="reporter-avatar" aria-hidden="true">{{ item.reporter[0] }}</div>
+          <span>{{ item.reporter }}</span>
+        </div>
+      </div>
+      {% if item.match %}
+      <a
+        href="{{ url_for('item_detail', item_id=item.id) }}"
+        class="btn btn-primary w-full"
+        style="justify-content:center;margin-top:var(--gap-sm);"
+      >
+        <span aria-hidden="true">&#128269;</span> View Details &amp; Claim
+      </a>
+      {% else %}
+      <a
+        href="{{ url_for('item_detail', item_id=item.id) }}"
+        class="btn btn-secondary w-full"
+        style="justify-content:center;margin-top:var(--gap-sm);"
+      >
+        View Item Details
+      </a>
+      {% endif %}
+    </div>
+  </article>
+  {% else %}
+  <div style="grid-column:1/-1;text-align:center;padding:var(--gap-2xl);color:var(--slate-400);">
+    <div style="font-size:48px;margin-bottom:var(--gap-md);" aria-hidden="true">&#128269;</div>
+    <p style="font-size:var(--text-lg);font-weight:700;color:var(--slate-600);">No matching items found</p>
+    <p style="font-size:var(--text-sm);margin-top:6px;color:var(--slate-400);">
+      Try a different keyword, or be the first to report this item.
+    </p>
+    <a href="{{ url_for('report') }}" class="btn btn-primary" style="margin-top:var(--gap-lg);">
+      <span aria-hidden="true">&#128196;</span> Report This Missing Item
+    </a>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- ── Pagination ── -->
+<nav class="pagination" aria-label="Page navigation" id="pagination-wrap" hidden>
+  <button class="page-btn arrow" aria-label="Go to previous page">&#8249;</button>
+  <button class="page-btn active" aria-label="Page 1, current page" aria-current="page">1</button>
+  <button class="page-btn" aria-label="Go to page 2">2</button>
+  <button class="page-btn" aria-label="Go to page 3">3</button>
+  <span style="color:var(--slate-400);font-size:var(--text-sm);padding:0 4px;">…</span>
+  <button class="page-btn arrow" aria-label="Go to next page">&#8250;</button>
+</nav>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  /* Show pagination immediately */
+  document.getElementById('pagination-wrap').removeAttribute('hidden');
+
+  function setChip(btn) {
+    document.querySelectorAll('.chip').forEach(function (c) {
+      c.classList.remove('active');
+      c.setAttribute('aria-pressed', 'false');
+    });
+    btn.classList.add('active');
+    btn.setAttribute('aria-pressed', 'true');
+  }
+
+  function setView(mode, btn) {
+    document.querySelectorAll('.view-toggle-btn').forEach(function (b) {
+      b.classList.remove('active');
+      b.setAttribute('aria-pressed', 'false');
+    });
+    btn.classList.add('active');
+    btn.setAttribute('aria-pressed', 'true');
+
+    var grid = document.getElementById('search-real');
+    if (mode === 'list') {
+      grid.classList.add('list-mode');
+    } else {
+      grid.classList.remove('list-mode');
+    }
+  }
+
+  function toggleFilters(btn) {
+    var panel    = document.getElementById('advanced-filters');
+    var expanded = btn.getAttribute('aria-expanded') === 'true';
+    btn.setAttribute('aria-expanded', String(!expanded));
+    if (expanded) {
+      panel.setAttribute('hidden', '');
+    } else {
+      panel.removeAttribute('hidden');
+    }
+  }
+
+  /* Pagination active state */
+  document.querySelectorAll('.page-btn:not(.arrow)').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.page-btn:not(.arrow)').forEach(function (b) {
+        b.classList.remove('active');
+        b.removeAttribute('aria-current');
+      });
+      btn.classList.add('active');
+      btn.setAttribute('aria-current', 'page');
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}HanapMo, BalikKo: Smart Lost-and-Found System{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+<div class="app-layout">
+
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar" id="sidebar" role="navigation" aria-label="Main navigation">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon" aria-hidden="true">&#128269;</div>
+      <div class="sidebar-logo-text">
+        <strong>HanapMo</strong>
+        <span>BalikKo</span>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-section-label">Menu</div>
+      <ul>
+        <li>
+          <a href="{{ url_for('dashboard') }}"
+             class="nav-item {% if active_page == 'dashboard' %}active{% endif %}">
+            <span class="nav-icon" aria-hidden="true">&#9783;</span>
+            Dashboard
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('lost_items') }}"
+             class="nav-item {% if active_page == 'lost' %}active{% endif %}">
+            <span class="nav-icon" aria-hidden="true">&#128148;</span>
+            Lost Items
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('found_items') }}"
+             class="nav-item {% if active_page == 'found' %}active{% endif %}">
+            <span class="nav-icon" aria-hidden="true">&#128197;</span>
+            Found Items
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('report') }}"
+             class="nav-item {% if active_page == 'reports' %}active{% endif %}">
+            <span class="nav-icon" aria-hidden="true">&#128196;</span>
+            My Reports
+            <span class="nav-badge" aria-label="2 active reports">2</span>
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('messages') }}"
+             class="nav-item {% if active_page == 'messages' %}active{% endif %}">
+            <span class="nav-icon" aria-hidden="true">&#128172;</span>
+            Messages
+            <span class="nav-badge orange" aria-label="1 unread message">1</span>
+          </a>
+        </li>
+        <li>
+          <a href="{{ url_for('settings') }}"
+             class="nav-item {% if active_page == 'settings' %}active{% endif %}">
+            <span class="nav-icon" aria-hidden="true">&#9881;</span>
+            Settings
+          </a>
+        </li>
+      </ul>
+    </div>
+
+    <!-- ── Report shortcut ── -->
+    <div style="padding: 0 var(--gap-sm) var(--gap-md);">
+      <a href="{{ url_for('report') }}" class="btn btn-primary w-full" style="justify-content:center;font-size:var(--text-xs);">
+        <span aria-hidden="true">&#43;</span> Report an Item
+      </a>
+    </div>
+
+    <div class="sidebar-bottom">
+      <div class="user-chip" tabindex="0" role="button" aria-label="User profile for Maria Santos">
+        <div class="user-avatar" aria-hidden="true">MS</div>
+        <div class="user-info">
+          <strong>Maria Santos</strong>
+          <span>Community Member</span>
+        </div>
+        <span class="user-chip-arrow" aria-hidden="true">&#8250;</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── Mobile overlay ── -->
+  <div class="sidebar-overlay" id="sidebar-overlay" aria-hidden="true" onclick="closeSidebar()"></div>
+
+  <!-- ── Main ── -->
+  <div class="main-content">
+    <header class="topbar">
+      <!-- Mobile menu toggle -->
+      <button
+        class="mobile-menu-btn"
+        aria-label="Open navigation menu"
+        aria-expanded="false"
+        aria-controls="sidebar"
+        onclick="toggleSidebar(this)"
+      >
+        <span aria-hidden="true">&#9776;</span>
+        <span>Menu</span>
+      </button>
+
+      <h1 class="topbar-title">{% block page_title %}{% endblock %}</h1>
+
+      <div class="topbar-right">
+        {% block topbar_center %}{% endblock %}
+
+        <button class="icon-btn notif-btn" aria-label="View notifications (1 new)">
+          <span aria-hidden="true">&#128276;</span>
+          <span class="notif-dot" aria-hidden="true"></span>
+          <span class="notif-btn-label">Alerts</span>
+        </button>
+
+        <div class="topbar-user">
+          <div class="topbar-user-info">
+            <strong>Maria Santos</strong>
+            <span>Community Member</span>
+          </div>
+          <div class="user-avatar" aria-hidden="true">MS</div>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-body" id="main-content">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+</div><!-- /.app-layout -->
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

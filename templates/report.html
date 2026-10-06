@@ -1,0 +1,399 @@
+{% extends "base.html" %}
+{% set active_page = "reports" %}
+
+{% block title %}Report an Item — HanapMo, BalikKo{% endblock %}
+{% block page_title %}Report an Item{% endblock %}
+
+{% block topbar_center %}
+  <a href="{{ url_for('dashboard') }}" class="btn btn-ghost btn-sm">
+    <span aria-hidden="true">&#8592;</span> Back to Dashboard
+  </a>
+{% endblock %}
+
+{% block content %}
+
+<div style="max-width:780px;">
+
+  <div class="card card-pad">
+
+    <!-- Header -->
+    <div style="margin-bottom:var(--gap-xl);">
+      <h2 style="font-size:var(--text-xl);font-weight:800;color:var(--slate-800);margin-bottom:4px;">
+        Tell us what happened
+      </h2>
+      <p style="font-size:var(--text-sm);color:var(--slate-500);">
+        The more detail you provide, the better your chances of a successful match. Takes about 2 minutes.
+      </p>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs" role="tablist" aria-label="Choose report type" style="margin-bottom:var(--gap-xl);">
+      <button
+        class="tab-btn {% if report_type != 'found' %}active{% endif %}"
+        role="tab"
+        aria-selected="{% if report_type != 'found' %}true{% else %}false{% endif %}"
+        aria-controls="tab-panel"
+        id="btn-lost"
+        onclick="switchTab('lost', this)"
+      >
+        <span aria-hidden="true">&#128148;</span> I Lost Something
+      </button>
+      <button
+        class="tab-btn {% if report_type == 'found' %}active{% endif %}"
+        role="tab"
+        aria-selected="{% if report_type == 'found' %}true{% else %}false{% endif %}"
+        aria-controls="tab-panel"
+        id="btn-found"
+        onclick="switchTab('found', this)"
+      >
+        <span aria-hidden="true">&#128197;</span> I Found Something
+      </button>
+    </div>
+
+    <!-- Form -->
+    <form
+      method="post"
+      action="#"
+      enctype="multipart/form-data"
+      novalidate
+      aria-label="Item report form"
+      id="tab-panel"
+      role="tabpanel"
+    >
+      <!-- Hidden report type -->
+      <input type="hidden" name="report_type" id="report_type" value="{{ report_type or 'lost' }}" />
+
+      <!-- ── Section 1: Basic Info ── -->
+      <div class="form-section">
+        <div class="form-section-title">
+          <span class="step-badge" aria-hidden="true">1</span>
+          Basic Information
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="item_name">Item Name <span style="color:var(--red-400);">*</span></label>
+            <input
+              class="form-input"
+              type="text"
+              id="item_name"
+              name="item_name"
+              placeholder="e.g. Blue Nike Backpack"
+              required
+              autocomplete="off"
+            />
+            <p class="form-hint">Be specific — include brand, model, or color if known.</p>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="category">Category <span style="color:var(--red-400);">*</span></label>
+            <select class="form-select" id="category" name="category" required>
+              <option value="" disabled selected>Select a category</option>
+              <option>Electronics</option>
+              <option>Bags</option>
+              <option>Wallets</option>
+              <option>Keys</option>
+              <option>IDs &amp; Documents</option>
+              <option>Jewelry</option>
+              <option>Pets</option>
+              <option>School Items</option>
+              <option>Clothing</option>
+              <option>Other</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="description">Detailed Description</label>
+          <textarea
+            class="form-textarea"
+            id="description"
+            name="description"
+            placeholder="Mention color, brand, distinguishing marks, stickers, or any unique features…"
+            rows="4"
+          ></textarea>
+          <p class="form-hint">Good descriptions dramatically improve match accuracy.</p>
+        </div>
+      </div>
+
+      <!-- ── Section 2: Location & Time ── -->
+      <div class="form-section">
+        <div class="form-section-title">
+          <span class="step-badge" aria-hidden="true">2</span>
+          Location &amp; Time
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="date_lost">
+              <span id="date-label">Date Lost</span> <span style="color:var(--red-400);">*</span>
+            </label>
+            <input
+              class="form-input"
+              type="date"
+              id="date_lost"
+              name="date_lost"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="time_lost">Approximate Time</label>
+            <input
+              class="form-input"
+              type="time"
+              id="time_lost"
+              name="time_lost"
+            />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="location">
+            <span id="location-label">Where was it lost?</span> <span style="color:var(--red-400);">*</span>
+          </label>
+          <input
+            class="form-input"
+            type="text"
+            id="location"
+            name="location"
+            placeholder="e.g. SM City CDO, Ground Floor near Starbucks"
+            required
+          />
+          <p class="form-hint">Include the building, floor, or nearest landmark.</p>
+        </div>
+      </div>
+
+      <!-- ── Section 3: Photos ── -->
+      <div class="form-section">
+        <div class="form-section-title">
+          <span class="step-badge" aria-hidden="true">3</span>
+          Photos
+          <span style="font-weight:400;font-size:var(--text-sm);color:var(--slate-400);margin-left:4px;">(Recommended)</span>
+        </div>
+
+        <label
+          class="upload-zone"
+          for="photos"
+          aria-label="Upload photos of the item"
+          id="upload-zone"
+        >
+          <span class="upload-zone-icon" aria-hidden="true">&#128247;</span>
+          <span class="upload-zone-text">Click to upload or drag and drop photos</span>
+          <span class="upload-zone-hint">PNG or JPG — up to 10 MB each &nbsp;&middot;&nbsp; Up to 5 photos</span>
+          <input
+            type="file"
+            id="photos"
+            name="photos"
+            accept="image/png,image/jpeg"
+            multiple
+            class="sr-only"
+            onchange="handleFileChange(this)"
+          />
+        </label>
+
+        <div id="file-preview" style="display:none;margin-top:12px;flex-wrap:wrap;gap:10px;" role="list" aria-label="Selected photos"></div>
+      </div>
+
+      <!-- ── Section 4: Contact Preference ── -->
+      <div class="form-section">
+        <div class="form-section-title">
+          <span class="step-badge" aria-hidden="true">4</span>
+          Contact Preference
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="contact_method">Preferred Contact</label>
+            <select class="form-select" id="contact_method" name="contact_method">
+              <option value="in_app">In-App Messaging (Recommended)</option>
+              <option value="email">Email</option>
+              <option value="phone">Phone Call</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="reward">Reward Offered</label>
+            <input
+              class="form-input"
+              type="text"
+              id="reward"
+              name="reward"
+              placeholder="e.g. ₱500 reward or Leave blank"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Security notice ── -->
+      <div class="security-notice" style="margin-bottom:var(--gap-xl);" role="note">
+        <span class="security-notice-icon" aria-hidden="true">&#128737;</span>
+        <div class="security-notice-text">
+          <strong>Your data is protected</strong>
+          <p>We use encrypted storage and secure claiming processes. Your personal contact details are only shared when a verified match is confirmed by both parties.</p>
+        </div>
+      </div>
+
+      <!-- ── Actions ── -->
+      <div style="display:flex;align-items:center;justify-content:flex-end;gap:var(--gap-md);padding-top:var(--gap-md);border-top:1px solid var(--color-border);">
+        <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">
+          Cancel
+        </a>
+        <button type="submit" class="btn btn-primary btn-lg" id="submit-btn">
+          <span aria-hidden="true">&#128196;</span>
+          <span id="submit-label">Submit Lost Item Report</span>
+        </button>
+      </div>
+
+    </form>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  /* Pre-select tab if URL has ?type=found */
+  (function () {
+    var params = new URLSearchParams(window.location.search);
+    if (params.get('type') === 'found') {
+      var foundBtn = document.getElementById('btn-found');
+      if (foundBtn) switchTab('found', foundBtn);
+    }
+  })();
+
+  function switchTab(type, btn) {
+    document.querySelectorAll('.tab-btn').forEach(function (b) {
+      b.classList.remove('active');
+      b.setAttribute('aria-selected', 'false');
+    });
+    btn.classList.add('active');
+    btn.setAttribute('aria-selected', 'true');
+
+    document.getElementById('report_type').value = type;
+
+    var dateLabel   = document.getElementById('date-label');
+    var locLabel    = document.getElementById('location-label');
+    var submitLabel = document.getElementById('submit-label');
+    var submitBtn   = document.getElementById('submit-btn');
+
+    if (type === 'found') {
+      dateLabel.textContent   = 'Date Found';
+      locLabel.textContent    = 'Where was it found?';
+      submitLabel.textContent = 'Submit Found Item Report';
+      submitBtn.querySelector('[aria-hidden]').textContent = '✓';
+    } else {
+      dateLabel.textContent   = 'Date Lost';
+      locLabel.textContent    = 'Where was it lost?';
+      submitLabel.textContent = 'Submit Lost Item Report';
+      submitBtn.querySelector('[aria-hidden]').textContent = '📄';
+    }
+  }
+
+  function handleFileChange(input) {
+    renderPreviews(Array.from(input.files));
+  }
+
+  var currentFiles = [];
+
+  function renderPreviews(files) {
+    currentFiles = files;
+    var zone    = document.getElementById('upload-zone');
+    var preview = document.getElementById('file-preview');
+    preview.innerHTML = '';
+
+    if (!files.length) {
+      zone.style.display    = '';
+      preview.style.display = 'none';
+      return;
+    }
+
+    zone.style.display    = 'none';
+    preview.style.display = 'flex';
+
+    files.forEach(function (file, index) {
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        var wrap = document.createElement('div');
+        wrap.setAttribute('role', 'listitem');
+        wrap.style.cssText = [
+          'position:relative',
+          'width:88px','height:88px',
+          'border-radius:8px','overflow:hidden',
+          'border:1.5px solid var(--color-border)',
+          'box-shadow:0 1px 4px rgba(15,23,42,.08)',
+          'flex-shrink:0'
+        ].join(';');
+
+        var img = document.createElement('img');
+        img.src           = e.target.result;
+        img.alt           = file.name;
+        img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+
+        var removeBtn       = document.createElement('button');
+        removeBtn.type      = 'button';
+        removeBtn.innerHTML = '&#10005;';
+        removeBtn.setAttribute('aria-label', 'Remove ' + file.name);
+        removeBtn.style.cssText = [
+          'position:absolute','top:4px','right:4px',
+          'width:20px','height:20px','border-radius:50%',
+          'background:rgba(15,23,42,.65)','color:#fdfdff',
+          'font-size:9px','font-weight:700',
+          'display:flex','align-items:center','justify-content:center',
+          'border:none','cursor:pointer','line-height:1','padding:0'
+        ].join(';');
+        removeBtn.addEventListener('click', function () {
+          currentFiles.splice(index, 1);
+          renderPreviews(currentFiles);
+        });
+
+        wrap.appendChild(img);
+        wrap.appendChild(removeBtn);
+        preview.appendChild(wrap);
+      };
+      reader.readAsDataURL(file);
+    });
+
+    /* "Add more" tile */
+    var addMore         = document.createElement('label');
+    addMore.htmlFor     = 'photos';
+    addMore.setAttribute('aria-label', 'Add more photos');
+    addMore.style.cssText = [
+      'width:88px','height:88px','border-radius:8px',
+      'border:2px dashed var(--slate-300)',
+      'display:flex','flex-direction:column',
+      'align-items:center','justify-content:center',
+      'cursor:pointer','color:var(--slate-400)',
+      'font-size:11px','font-weight:600','gap:4px',
+      'transition:border-color .15s,background .15s','flex-shrink:0'
+    ].join(';');
+    addMore.innerHTML = '<span style="font-size:22px;line-height:1;">&#43;</span>Add more';
+    addMore.addEventListener('mouseenter', function () {
+      addMore.style.borderColor = 'var(--blue-400)';
+      addMore.style.background  = 'var(--blue-50)';
+      addMore.style.color       = 'var(--blue-500)';
+    });
+    addMore.addEventListener('mouseleave', function () {
+      addMore.style.borderColor = 'var(--slate-300)';
+      addMore.style.background  = '';
+      addMore.style.color       = 'var(--slate-400)';
+    });
+    preview.appendChild(addMore);
+  }
+
+  /* Drag and drop */
+  var zone = document.getElementById('upload-zone');
+  zone.addEventListener('dragover', function (e) {
+    e.preventDefault();
+    zone.style.borderColor = 'var(--blue-400)';
+    zone.style.background  = 'var(--blue-50)';
+  });
+  zone.addEventListener('dragleave', function () {
+    zone.style.borderColor = '';
+    zone.style.background  = '';
+  });
+  zone.addEventListener('drop', function (e) {
+    e.preventDefault();
+    zone.style.borderColor = '';
+    zone.style.background  = '';
+    var dropped = Array.from(e.dataTransfer.files).filter(function (f) {
+      return f.type === 'image/png' || f.type === 'image/jpeg';
+    });
+    renderPreviews(currentFiles.concat(dropped));
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+{% set active_page = "dashboard" %}
+
+{% block title %}Dashboard — HanapMo, BalikKo{% endblock %}
+{% block page_title %}Welcome back, Maria &#128075;{% endblock %}
+
+{% block content %}
+
+<!-- ── Stat Cards ── -->
+<div class="stats-grid" id="stats-skeleton" aria-live="polite" aria-busy="true">
+  {% for _ in range(4) %}
+  <div class="stat-card" role="status" aria-label="Loading stat">
+    <div class="skeleton skeleton-text" style="width:40%;margin-bottom:12px;"></div>
+    <div class="skeleton" style="height:36px;width:55%;border-radius:6px;margin-bottom:8px;"></div>
+    <div class="skeleton skeleton-text" style="width:65%;"></div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="stats-grid" id="stats-real" hidden aria-label="Summary statistics">
+  <div class="stat-card">
+    <div class="flex items-center justify-between" style="margin-bottom:var(--gap-sm);">
+      <div class="stat-card-icon">
+        <span aria-hidden="true">&#128148;</span>
+        <span class="stat-card-icon-label">Lost</span>
+      </div>
+      <span class="stat-card-delta">+3 today</span>
+    </div>
+    <div class="stat-card-number">24</div>
+    <div class="stat-card-label">Total Lost Items</div>
+  </div>
+
+  <div class="stat-card">
+    <div class="flex items-center justify-between" style="margin-bottom:var(--gap-sm);">
+      <div class="stat-card-icon">
+        <span aria-hidden="true">&#128197;</span>
+        <span class="stat-card-icon-label">Found</span>
+      </div>
+      <span class="stat-card-delta">+5 today</span>
+    </div>
+    <div class="stat-card-number">31</div>
+    <div class="stat-card-label">Items Found &amp; Reported</div>
+  </div>
+
+  <div class="stat-card">
+    <div class="flex items-center justify-between" style="margin-bottom:var(--gap-sm);">
+      <div class="stat-card-icon">
+        <span aria-hidden="true">&#128101;</span>
+        <span class="stat-card-icon-label">Matched</span>
+      </div>
+      <span class="stat-card-delta">+2 this week</span>
+    </div>
+    <div class="stat-card-number">12</div>
+    <div class="stat-card-label">Successful Matches</div>
+  </div>
+
+  <div class="stat-card accent">
+    <div class="flex items-center justify-between" style="margin-bottom:var(--gap-sm);">
+      <div class="stat-card-icon">
+        <span aria-hidden="true">&#9989;</span>
+        <span class="stat-card-icon-label">Rate</span>
+      </div>
+      <span class="stat-card-delta">&#8593; 4% this month</span>
+    </div>
+    <div class="stat-card-number">89%</div>
+    <div class="stat-card-label">Recovery Rate</div>
+  </div>
+</div>
+
+<!-- ── Main grid ── -->
+<div class="dashboard-grid">
+
+  <!-- Left — reports table -->
+  <div class="dashboard-left">
+    <div class="card">
+      <div class="card-pad" style="padding-bottom:0;">
+        <div class="section-header" style="margin-bottom:var(--gap-md);">
+          <h2 class="section-title">Recent Reports</h2>
+          <a href="{{ url_for('search') }}?q=" class="view-all-link">
+            View All Reports &#8594;
+          </a>
+        </div>
+      </div>
+
+      <!-- Skeleton table -->
+      <div id="table-skeleton" style="padding:0 var(--gap-lg) var(--gap-lg);" aria-busy="true">
+        {% for _ in range(5) %}
+        <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:var(--gap-md);padding:12px 0;border-bottom:1px solid var(--slate-100);" role="status" aria-label="Loading row">
+          <div class="skeleton skeleton-text"></div>
+          <div class="skeleton skeleton-text" style="width:70%;"></div>
+          <div class="skeleton skeleton-text" style="width:80%;"></div>
+          <div class="skeleton skeleton-text" style="width:60%;"></div>
+          <div class="skeleton skeleton-text" style="width:70%;"></div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <!-- Real table -->
+      <div id="table-real" hidden>
+        <div style="overflow-x:auto;">
+          <table class="data-table" aria-label="Recent reports">
+            <thead>
+              <tr>
+                <th scope="col">Item Name</th>
+                <th scope="col">Category</th>
+                <th scope="col">Date Reported</th>
+                <th scope="col">Location</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in reports %}
+              <tr>
+                <td class="item-name-cell">
+                  <a href="{{ url_for('item_detail', item_id=loop.index) }}" style="color:var(--blue-500);">
+                    {{ r.name }}
+                  </a>
+                </td>
+                <td class="text-muted">{{ r.category }}</td>
+                <td class="text-muted">{{ r.date }}</td>
+                <td class="text-muted">
+                  <span style="display:flex;align-items:center;gap:4px;">
+                    <span aria-hidden="true">&#128205;</span>{{ r.location }}
+                  </span>
+                </td>
+                <td>
+                  {% if r.status == 'found' %}
+                    <span class="flex items-center gap-sm">
+                      <span class="status-dot dot-found" aria-hidden="true"></span> Found
+                    </span>
+                  {% elif r.status == 'matched' %}
+                    <span class="flex items-center gap-sm">
+                      <span class="status-dot dot-matched" aria-hidden="true"></span> Matched
+                    </span>
+                  {% else %}
+                    <span class="flex items-center gap-sm">
+                      <span class="status-dot dot-searching" aria-hidden="true"></span> Searching
+                    </span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right — alert + quick actions -->
+  <div class="dashboard-right">
+
+    <!-- Match alert -->
+    <div class="alert-card" role="alert" aria-live="polite" id="match-alert">
+      <div class="alert-label">
+        <span aria-hidden="true">&#10024;</span> Potential Match Found
+      </div>
+      <div class="alert-title">Your iPhone may have been found!</div>
+      <p class="alert-desc">
+        A community member near SM City CDO has reported a matching device. Reach out to arrange a safe pickup.
+      </p>
+      <div class="alert-actions">
+        <a href="{{ url_for('item_detail', item_id=1) }}" class="btn btn-primary btn-sm">
+          <span aria-hidden="true">&#128269;</span> View Match Details
+        </a>
+        <button class="btn btn-ghost btn-sm" onclick="dismissAlert()">
+          Dismiss
+        </button>
+      </div>
+    </div>
+
+    <!-- Quick actions -->
+    <div class="card card-pad">
+      <h3 class="section-title" style="font-size:var(--text-md);margin-bottom:var(--gap-md);">
+        Quick Actions
+      </h3>
+      <div class="quick-actions" role="list">
+        <a href="{{ url_for('report') }}?type=lost" class="quick-action-item" role="listitem">
+          <div class="quick-action-icon" aria-hidden="true">&#128148;</div>
+          Report a Lost Item
+        </a>
+        <a href="{{ url_for('report') }}?type=found" class="quick-action-item" role="listitem">
+          <div class="quick-action-icon" aria-hidden="true">&#128197;</div>
+          Report a Found Item
+        </a>
+        <a href="{{ url_for('search') }}?q=" class="quick-action-item" role="listitem">
+          <div class="quick-action-icon" aria-hidden="true">&#128269;</div>
+          Search All Items
+        </a>
+        <a href="{{ url_for('found_items') }}" class="quick-action-item" role="listitem">
+          <div class="quick-action-icon" aria-hidden="true">&#128205;</div>
+          Browse by Location
+        </a>
+      </div>
+    </div>
+
+    <!-- Activity summary -->
+    <div class="card card-pad">
+      <h3 class="section-title" style="font-size:var(--text-md);margin-bottom:var(--gap-md);">
+        Your Activity
+      </h3>
+      <div id="activity-skeleton" aria-busy="true">
+        {% for _ in range(3) %}
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--slate-100);" role="status" aria-label="Loading activity">
+          <div class="skeleton" style="width:32px;height:32px;border-radius:50%;flex-shrink:0;"></div>
+          <div style="flex:1;">
+            <div class="skeleton skeleton-text" style="width:80%;margin-bottom:6px;"></div>
+            <div class="skeleton skeleton-text" style="width:45%;"></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <div id="activity-real" hidden>
+        <div class="activity-list" role="list">
+          <div class="activity-item" role="listitem">
+            <div class="activity-icon" aria-hidden="true">&#128196;</div>
+            <div class="activity-body">
+              <span class="activity-text">You reported <strong>iPhone 13 Pro Max</strong> as lost</span>
+              <span class="activity-time">2 days ago</span>
+            </div>
+          </div>
+          <div class="activity-item" role="listitem">
+            <div class="activity-icon" aria-hidden="true">&#128172;</div>
+            <div class="activity-body">
+              <span class="activity-text">New message from <strong>Elena G.</strong></span>
+              <span class="activity-time">3 days ago</span>
+            </div>
+          </div>
+          <div class="activity-item" role="listitem">
+            <div class="activity-icon" aria-hidden="true">&#9989;</div>
+            <div class="activity-body">
+              <span class="activity-text"><strong>Student ID Card</strong> was successfully matched</span>
+              <span class="activity-time">1 week ago</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div><!-- /.dashboard-grid -->
+
+{% endblock %}
+
+{% block extra_css %}
+<style>
+  .activity-list  { display: flex; flex-direction: column; }
+  .activity-item  {
+    display:     flex;
+    align-items: flex-start;
+    gap:         12px;
+    padding:     10px 0;
+    border-bottom: 1px solid var(--slate-100);
+  }
+  .activity-item:last-child { border-bottom: none; }
+  .activity-icon  {
+    width:           32px; height: 32px;
+    border-radius:   50%;
+    background:      var(--blue-50);
+    display:         flex; align-items: center; justify-content: center;
+    font-size:       14px; flex-shrink: 0;
+  }
+  .activity-body  { display: flex; flex-direction: column; gap: 2px; }
+  .activity-text  { font-size: var(--text-sm); color: var(--slate-700); line-height: 1.4; }
+  .activity-time  { font-size: var(--text-xs); color: var(--slate-400); }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  revealAfterSkeleton('stats-skeleton', 'stats-real');
+  revealAfterSkeleton('table-skeleton', 'table-real', 1400);
+  revealAfterSkeleton('activity-skeleton', 'activity-real', 1600);
+
+  function dismissAlert() {
+    var el = document.getElementById('match-alert');
+    el.style.transition = 'opacity .3s, transform .3s';
+    el.style.opacity    = '0';
+    el.style.transform  = 'translateY(-6px)';
+    setTimeout(function () { el.style.display = 'none'; }, 320);
+  }
+</script>
+{% endblock %}
