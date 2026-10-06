@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Log In — HanapMo, BalikKo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+  <style>
+    /* ── Auth layout ─────────────────────────────────────── */
+    .auth-page {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--color-bg);
+      padding: var(--gap-lg);
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-lg);
+      padding: var(--gap-2xl) var(--gap-xl);
+    }
+
+    /* ── Logo ─────────────────────────────────────────────── */
+    .auth-logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: var(--gap-xl);
+    }
+    .auth-logo-icon {
+      width: 42px;
+      height: 42px;
+      background: var(--blue-500);
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fdfdff;
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+    .auth-logo-text strong {
+      display: block;
+      font-size: var(--text-md);
+      font-weight: 800;
+      color: var(--slate-800);
+      line-height: 1.2;
+    }
+    .auth-logo-text span {
+      display: block;
+      font-size: var(--text-xs);
+      color: var(--slate-500);
+    }
+
+    /* ── Heading ──────────────────────────────────────────── */
+    .auth-heading {
+      text-align: center;
+      margin-bottom: var(--gap-xl);
+    }
+    .auth-heading h1 {
+      font-size: var(--text-xl);
+      font-weight: 800;
+      color: var(--slate-800);
+      margin-bottom: 6px;
+    }
+    .auth-heading p {
+      font-size: var(--text-sm);
+      color: var(--color-muted);
+    }
+
+    /* ── Flash messages ───────────────────────────────────── */
+    .auth-flash {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px var(--gap-md);
+      border-radius: var(--radius-md);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      margin-bottom: var(--gap-md);
+    }
+    .auth-flash.error {
+      background: var(--red-50);
+      border: 1px solid var(--red-300);
+      color: var(--red-500);
+    }
+    .auth-flash.success {
+      background: var(--green-50);
+      border: 1px solid #86efac;
+      color: var(--green-600);
+    }
+
+    /* ── Password field wrapper ───────────────────────────── */
+    .password-wrap {
+      position: relative;
+    }
+    .password-wrap .form-input {
+      padding-right: 42px;
+    }
+    .toggle-pw {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--slate-400);
+      font-size: 16px;
+      padding: 2px;
+      line-height: 1;
+      transition: color .15s;
+      display: flex;
+      align-items: center;
+    }
+    .toggle-pw:hover { color: var(--slate-600); }
+
+    /* ── Remember / Forgot row ────────────────────────────── */
+    .auth-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: var(--gap-md);
+    }
+    .checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: var(--text-sm);
+      color: var(--slate-600);
+      cursor: pointer;
+      user-select: none;
+    }
+    .checkbox-label input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--blue-500);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .forgot-link {
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--blue-500);
+      transition: color .15s;
+    }
+    .forgot-link:hover { color: var(--blue-600); }
+
+    /* ── Divider ──────────────────────────────────────────── */
+    .auth-divider {
+      display: flex;
+      align-items: center;
+      gap: var(--gap-md);
+      margin: var(--gap-lg) 0;
+      font-size: var(--text-xs);
+      font-weight: 600;
+      color: var(--slate-400);
+      letter-spacing: .4px;
+      text-transform: uppercase;
+    }
+    .auth-divider::before,
+    .auth-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--color-border);
+    }
+
+    /* ── Google button ────────────────────────────────────── */
+    .btn-google {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      padding: 11px 20px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--color-border);
+      background: var(--color-surface);
+      color: var(--slate-700);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .18s, border-color .18s, box-shadow .18s;
+      box-shadow: var(--shadow-xs);
+      min-height: 42px;
+    }
+    .btn-google:hover {
+      background: var(--slate-50);
+      border-color: var(--slate-300);
+      box-shadow: var(--shadow-sm);
+    }
+    .btn-google:focus-visible {
+      outline: 3px solid var(--blue-300, #93b4f7);
+      outline-offset: 2px;
+    }
+    .google-icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    /* ── Sign-up prompt ───────────────────────────────────── */
+    .auth-signup-prompt {
+      text-align: center;
+      margin-top: var(--gap-lg);
+      font-size: var(--text-sm);
+      color: var(--slate-500);
+    }
+    .auth-signup-prompt a {
+      font-weight: 700;
+      color: var(--blue-500);
+      transition: color .15s;
+    }
+    .auth-signup-prompt a:hover { color: var(--blue-600); }
+
+    /* ── Responsive ───────────────────────────────────────── */
+    @media (max-width: 480px) {
+      .auth-card {
+        padding: var(--gap-xl) var(--gap-md);
+        border-radius: var(--radius-lg);
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="auth-page">
+  <div class="auth-card">
+
+    <!-- Logo -->
+    <div class="auth-logo" aria-label="HanapMo BalikKo">
+      <div class="auth-logo-icon" aria-hidden="true">&#128269;</div>
+      <div class="auth-logo-text">
+        <strong>HanapMo</strong>
+        <span>BalikKo</span>
+      </div>
+    </div>
+
+    <!-- Heading -->
+    <div class="auth-heading">
+      <h1>Welcome Back</h1>
+      <p>Log in to access your account</p>
+    </div>
+
+    <!-- Flash messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="auth-flash {{ category }}" role="alert">
+            <span aria-hidden="true">{% if category == 'error' %}&#9888;{% else %}&#10003;{% endif %}</span>
+            {{ message }}
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <!-- Login form -->
+    <form method="POST" action="{{ url_for('login') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}" />
+
+      <!-- Email -->
+      <div class="form-group">
+        <label class="form-label" for="email">Email Address</label>
+        <input
+          class="form-input"
+          type="email"
+          id="email"
+          name="email"
+          placeholder="you@example.com"
+          autocomplete="email"
+          required
+          value="{{ request.form.get('email', '') }}"
+        />
+      </div>
+
+      <!-- Password -->
+      <div class="form-group">
+        <label class="form-label" for="password">Password</label>
+        <div class="password-wrap">
+          <input
+            class="form-input"
+            type="password"
+            id="password"
+            name="password"
+            placeholder="Enter your password"
+            autocomplete="current-password"
+            required
+          />
+          <button
+            type="button"
+            class="toggle-pw"
+            aria-label="Show password"
+            aria-pressed="false"
+            onclick="togglePassword(this)"
+          >
+            <!-- Eye icon -->
+            <svg class="icon-eye" xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                 viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                 aria-hidden="true">
+              <path d="M2 12s3.636-7 10-7 10 7 10 7-3.636 7-10 7-10-7-10-7z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+            <!-- Eye-off icon (hidden by default) -->
+            <svg class="icon-eye-off" xmlns="http://www.w3.org/2000/svg" width="18" height="18"
+                 viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                 aria-hidden="true" style="display:none;">
+              <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.364 0-10-7-10-7a18.45 18.45 0 0 1 5.06-5.94"/>
+              <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c6.364 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/>
+              <line x1="1" y1="1" x2="23" y2="23"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Remember me / Forgot password -->
+      <div class="auth-row">
+        <label class="checkbox-label">
+          <input type="checkbox" name="remember" id="remember" />
+          Remember me
+        </label>
+        <a href="{{ url_for('forgot_password') if 'forgot_password' in url_for.__module__ else '#' }}"
+           class="forgot-link">Forgot password?</a>
+      </div>
+
+      <!-- Submit -->
+      <button type="submit" class="btn btn-primary w-full btn-lg" style="justify-content:center;">
+        Log In
+      </button>
+    </form>
+
+    <!-- Divider -->
+    <div class="auth-divider" aria-hidden="true">or</div>
+
+    <!-- Google OAuth -->
+    <a
+      href="{{ url_for('google_login') if 'google_login' in url_for.__module__ else '#' }}"
+      class="btn-google"
+      role="button"
+    >
+      <!-- Google "G" SVG -->
+      <svg class="google-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+        <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+        <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/>
+        <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+      </svg>
+      Continue with Google
+    </a>
+
+    <!-- Sign up link -->
+    <p class="auth-signup-prompt">
+      Don't have an account? <a href="{{ url_for('register') if 'register' in url_for.__module__ else '#' }}">Sign up</a>
+    </p>
+
+  </div>
+</div>
+
+<script>
+  function togglePassword(btn) {
+    const input = document.getElementById('password');
+    const eyeOn  = btn.querySelector('.icon-eye');
+    const eyeOff = btn.querySelector('.icon-eye-off');
+    const showing = input.type === 'text';
+
+    input.type = showing ? 'password' : 'text';
+    eyeOn.style.display  = showing ? ''     : 'none';
+    eyeOff.style.display = showing ? 'none' : '';
+    btn.setAttribute('aria-label',   showing ? 'Show password' : 'Hide password');
+    btn.setAttribute('aria-pressed', String(!showing));
+  }
+</script>
+
+</body>
+</html>
