@@ -267,7 +267,7 @@
 
     <!-- Login form -->
     <form method="POST" action="{{ url_for('login') }}" novalidate>
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}" />
+
 
       <!-- Email -->
       <div class="form-group">
@@ -331,7 +331,7 @@
           <input type="checkbox" name="remember" id="remember" />
           Remember me
         </label>
-        <a href="{{ url_for('forgot_password') if 'forgot_password' in url_for.__module__ else '#' }}"
+        <a href="{{ url_for('forgot_password') }}"
            class="forgot-link">Forgot password?</a>
       </div>
 
@@ -346,7 +346,7 @@
 
     <!-- Google OAuth -->
     <a
-      href="{{ url_for('google_login') if 'google_login' in url_for.__module__ else '#' }}"
+      href="{{ url_for('google_login') if google_login_enabled is defined else '#' }}"
       class="btn-google"
       role="button"
     >
@@ -362,7 +362,7 @@
 
     <!-- Sign up link -->
     <p class="auth-signup-prompt">
-      Don't have an account? <a href="{{ url_for('register') if 'register' in url_for.__module__ else '#' }}">Sign up</a>
+      Don't have an account? <a href="{{ url_for('register') }}">Sign up</a>
     </p>
 
   </div>

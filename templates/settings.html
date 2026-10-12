@@ -272,7 +272,7 @@
             <div class="setting-row-desc">Shown on your reports and messages</div>
           </div>
           <div class="setting-row-control">
-            <input class="form-input" type="text" value="Maria Santos" style="width:220px;" aria-label="Full name" />
+            <input class="form-input" type="text" value="{{ current_user.name if current_user else '' }}" style="width:220px;" aria-label="Full name" />
           </div>
         </div>
 
@@ -283,7 +283,7 @@
             <div class="setting-row-desc">Your unique handle on the platform</div>
           </div>
           <div class="setting-row-control">
-            <input class="form-input" type="text" value="@maria.santos" style="width:220px;" aria-label="Username" />
+            <input class="form-input" type="text" value="@{{ current_user.name.lower().replace(' ', '.') if current_user else '' }}" style="width:220px;" aria-label="Username" />
           </div>
         </div>
 
@@ -294,7 +294,7 @@
             <div class="setting-row-desc">Used for login and important alerts</div>
           </div>
           <div class="setting-row-control" style="display:flex;gap:var(--gap-sm);align-items:center;">
-            <input class="form-input" type="email" value="maria.santos@email.com" style="width:220px;" aria-label="Email address" />
+            <input class="form-input" type="email" value="{{ current_user.email if current_user else '' }}" style="width:220px;" aria-label="Email address" />
             <span style="font-size:11px;font-weight:700;color:var(--green-600);background:var(--green-50);border:1px solid #bbf7d0;padding:2px 8px;border-radius:999px;white-space:nowrap;">&#10003; Verified</span>
           </div>
         </div>
@@ -866,6 +866,30 @@
           <button class="btn btn-danger btn-sm">&#128683; Sign Out All Other Devices</button>
         </div>
 
+      </div>
+    </section>
+
+    <!-- ═══ Sign Out ═══ -->
+    <section class="settings-card" id="signout" aria-labelledby="signout-heading">
+      <div class="settings-card-header">
+        <div class="settings-card-header-icon" aria-hidden="true">&#10132;</div>
+        <div>
+          <h2 id="signout-heading">Sign Out</h2>
+          <p>End your current session on this device</p>
+        </div>
+      </div>
+      <div class="settings-card-body">
+        <div class="setting-row">
+          <div class="setting-row-info">
+            <div class="setting-row-label">Log out of your account</div>
+            <div class="setting-row-desc">You will be redirected to the login page.</div>
+          </div>
+          <div class="setting-row-control">
+            <a href="{{ url_for('logout') }}" class="btn btn-danger btn-sm">
+              &#10132; Log Out
+            </a>
+          </div>
+        </div>
       </div>
     </section>
 

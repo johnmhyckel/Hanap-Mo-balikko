@@ -73,19 +73,19 @@
       </ul>
     </div>
 
-    <!-- ── Report shortcut ── -->
+    <!-- ── Sign Up shortcut ── -->
     <div style="padding: 0 var(--gap-sm) var(--gap-md);">
-      <a href="{{ url_for('report') }}" class="btn btn-primary w-full" style="justify-content:center;font-size:var(--text-xs);">
-        <span aria-hidden="true">&#43;</span> Report an Item
+      <a href="{{ url_for('register') }}" class="btn btn-primary w-full" style="justify-content:center;font-size:var(--text-xs);">
+        <span aria-hidden="true">&#43;</span> Sign Up
       </a>
     </div>
 
     <div class="sidebar-bottom">
-      <div class="user-chip" tabindex="0" role="button" aria-label="User profile for Maria Santos">
-        <div class="user-avatar" aria-hidden="true">MS</div>
+      <div class="user-chip" tabindex="0" role="button" aria-label="User profile for {{ current_user.name if current_user else 'Guest' }}">
+        <div class="user-avatar" aria-hidden="true">{{ current_user.initials if current_user else '?' }}</div>
         <div class="user-info">
-          <strong>Maria Santos</strong>
-          <span>Community Member</span>
+          <strong>{{ current_user.name if current_user else 'Guest' }}</strong>
+          <span>{{ current_user.role if current_user else '' }}</span>
         </div>
         <span class="user-chip-arrow" aria-hidden="true">&#8250;</span>
       </div>
@@ -121,12 +121,61 @@
           <span class="notif-btn-label">Alerts</span>
         </button>
 
-        <div class="topbar-user">
+        <div class="topbar-user" style="position:relative;">
           <div class="topbar-user-info">
-            <strong>Maria Santos</strong>
-            <span>Community Member</span>
+            <strong>{{ current_user.name if current_user else 'Guest' }}</strong>
+            <span>{{ current_user.role if current_user else '' }}</span>
           </div>
-          <div class="user-avatar" aria-hidden="true">MS</div>
+          <!-- Avatar — click opens dropdown -->
+          <button
+            class="user-avatar"
+            id="user-menu-btn"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-controls="user-menu"
+            aria-label="User menu"
+            onclick="toggleUserMenu()"
+            style="border:none;cursor:pointer;"
+          >{{ current_user.initials if current_user else '?' }}</button>
+
+          <!-- Dropdown -->
+          <div
+            id="user-menu"
+            role="menu"
+            aria-labelledby="user-menu-btn"
+            style="
+              display:none;
+              position:absolute;
+              top:calc(100% + 8px);
+              right:0;
+              background:var(--color-surface);
+              border:1px solid var(--color-border);
+              border-radius:var(--radius-md);
+              box-shadow:var(--shadow-md);
+              min-width:180px;
+              z-index:200;
+              overflow:hidden;
+            "
+          >
+            <div style="padding:12px var(--gap-md);border-bottom:1px solid var(--color-border);">
+              <div style="font-size:var(--text-sm);font-weight:700;color:var(--slate-800);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                {{ current_user.name if current_user else 'Guest' }}
+              </div>
+              <div style="font-size:var(--text-xs);color:var(--slate-400);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                {{ current_user.email if current_user else '' }}
+              </div>
+            </div>
+            <a href="{{ url_for('settings') }}" role="menuitem"
+               style="display:flex;align-items:center;gap:8px;padding:10px var(--gap-md);font-size:var(--text-sm);font-weight:500;color:var(--slate-700);transition:background .15s;"
+               onmouseover="this.style.background='var(--slate-100)'" onmouseout="this.style.background=''">
+              <span aria-hidden="true">&#9881;</span> Settings
+            </a>
+            <a href="{{ url_for('logout') }}" role="menuitem"
+               style="display:flex;align-items:center;gap:8px;padding:10px var(--gap-md);font-size:var(--text-sm);font-weight:600;color:var(--red-500);border-top:1px solid var(--color-border);transition:background .15s;"
+               onmouseover="this.style.background='var(--red-50)'" onmouseout="this.style.background=''">
+              <span aria-hidden="true">&#10132;</span> Log Out
+            </a>
+          </div>
         </div>
       </div>
     </header>
@@ -140,5 +189,25 @@
 
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 {% block extra_js %}{% endblock %}
+
+<script>
+  function toggleUserMenu() {
+    const menu = document.getElementById('user-menu');
+    const btn  = document.getElementById('user-menu-btn');
+    const open = menu.style.display === 'block';
+    menu.style.display = open ? 'none' : 'block';
+    btn.setAttribute('aria-expanded', String(!open));
+  }
+
+  // Close when clicking outside
+  document.addEventListener('click', function (e) {
+    const menu = document.getElementById('user-menu');
+    const btn  = document.getElementById('user-menu-btn');
+    if (menu && btn && !btn.contains(e.target) && !menu.contains(e.target)) {
+      menu.style.display = 'none';
+      btn.setAttribute('aria-expanded', 'false');
+    }
+  });
+</script>
 </body>
 </html>

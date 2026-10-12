@@ -1,8 +1,22 @@
-from flask import Flask, render_template, request, abort
+import os
+from flask import Flask, render_template, request, abort, redirect, url_for, flash, session
+from supabase_client import supabase, AuthError
+from dotenv import load_dotenv
+
+load_dotenv()
 
 app = Flask(__name__)
+app.secret_key = os.getenv("FLASK_SECRET_KEY", "dev-secret-change-in-production")
 
-# ── Sample data ──────────────────────────────────────────────────────────────
+
+# ── Context processor — injects current_user into every template ─────────────
+@app.context_processor
+def inject_user():
+    user = session.get("user")
+    return {"current_user": user}
+
+
+# ── Sample data ───────────────────────────────────────────────────────────────
 SAMPLE_ITEMS = [
     {
         "id": 1,
@@ -111,11 +125,150 @@ DASHBOARD_REPORTS = [
     {"name": "Gold Pendant Necklace", "category": "Jewelry",     "date": "May 24, 2026", "location": "Beach Resort",  "status": "found"},
 ]
 
-# ── Helper ───────────────────────────────────────────────────────────────────
+
+# ── Helper ────────────────────────────────────────────────────────────────────
 def get_item_by_id(item_id):
     return next((i for i in SAMPLE_ITEMS if i["id"] == item_id), None)
 
-# ── Routes ───────────────────────────────────────────────────────────────────
+
+# ── Auth routes ───────────────────────────────────────────────────────────────
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if request.method == "POST":
+        full_name        = request.form.get("full_name", "").strip()
+        email            = request.form.get("email", "").strip()
+        password         = request.form.get("password", "")
+        confirm_password = request.form.get("confirm_password", "")
+
+        if not full_name or not email or not password:
+            flash("All fields are required.", "error")
+            return redirect(url_for("register"))
+        if password != confirm_password:
+            flash("Passwords do not match.", "error")
+            return redirect(url_for("register"))
+        if len(password) < 8:
+            flash("Password must be at least 8 characters.", "error")
+            return redirect(url_for("register"))
+
+        try:
+            supabase.sign_up(email=email, password=password, full_name=full_name)
+            flash("Account created successfully! Please sign in.", "success")
+            return redirect(url_for("login"))
+        except AuthError as e:
+            flash(e.message, "error")
+            return redirect(url_for("register"))
+        except Exception as e:
+            print(f"[REGISTER ERROR] {type(e).__name__}: {e}")
+            flash(f"Debug — {type(e).__name__}: {str(e)[:300]}", "error")
+            return redirect(url_for("register"))
+
+    return render_template("register.html")
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        email    = request.form.get("email", "").strip()
+        password = request.form.get("password", "")
+
+        try:
+            data     = supabase.sign_in(email=email, password=password)
+            name     = (data.get("user", {}).get("user_metadata") or {}).get("full_name") or email.split("@")[0]
+            initials = "".join(p[0].upper() for p in name.split()[:2])
+
+            session["user"] = {
+                "id":           data["user"]["id"],
+                "email":        data["user"]["email"],
+                "name":         name,
+                "role":         "Community Member",
+                "initials":     initials,
+                "access_token": data["access_token"],
+            }
+            return redirect(url_for("dashboard"))
+        except AuthError as e:
+            flash(e.message, "error")
+            return redirect(url_for("login"))
+        except Exception as e:
+            print(f"[LOGIN ERROR] {type(e).__name__}: {e}")
+            flash(f"Debug — {type(e).__name__}: {str(e)[:300]}", "error")
+            return redirect(url_for("login"))
+
+    return render_template("login-page.html")
+
+
+@app.route("/logout")
+def logout():
+    token = (session.get("user") or {}).get("access_token")
+    if token:
+        try:
+            supabase.sign_out(access_token=token)
+        except Exception:
+            pass
+    session.clear()
+    return redirect(url_for("login"))
+
+
+@app.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    reset_sent = False
+
+    if request.method == "POST":
+        email        = request.form.get("email", "").strip().lower()
+        redirect_url = url_for("reset_password", _external=True)
+
+        try:
+            supabase.reset_password_for_email(email=email, redirect_to=redirect_url)
+        except Exception as e:
+            print(f"[FORGOT-PW ERROR] {type(e).__name__}: {e}")
+
+        # Always show success — never reveal whether an email exists
+        flash("If an account exists with this email, a password reset link has been sent.", "success")
+        reset_sent = True
+
+    return render_template("forgot-password.html", reset_sent=reset_sent)
+
+
+@app.route("/reset-password", methods=["GET", "POST"])
+def reset_password():
+    access_token = request.args.get("access_token") or request.form.get("access_token", "")
+    token_valid  = bool(access_token)
+
+    if request.method == "POST":
+        if not token_valid:
+            flash("This reset link has expired. Please request a new one.", "error")
+            return redirect(url_for("forgot_password"))
+
+        password         = request.form.get("password", "")
+        confirm_password = request.form.get("confirm_password", "")
+
+        if len(password) < 8:
+            flash("Password must be at least 8 characters.", "error")
+            return render_template("reset-password.html", token=access_token, token_valid=True)
+
+        if password != confirm_password:
+            flash("Passwords do not match.", "error")
+            return render_template("reset-password.html", token=access_token, token_valid=True)
+
+        try:
+            supabase.update_user(access_token=access_token, password=password)
+            flash("Password reset successfully. Please sign in.", "success")
+            return redirect(url_for("login"))
+
+        except AuthError as e:
+            flash(e.message, "error")
+            return render_template("reset-password.html", token=access_token, token_valid=True)
+
+        except Exception as e:
+            print(f"[RESET-PW ERROR] {type(e).__name__}: {e}")
+            flash("Could not reset password. The link may have expired.", "error")
+            return render_template("reset-password.html", token=access_token, token_valid=True)
+
+    return render_template("reset-password.html", token=access_token, token_valid=token_valid)
+
+
+# ── App routes ────────────────────────────────────────────────────────────────
+
 @app.route("/")
 def landing():
     return render_template("landing.html", items=SAMPLE_ITEMS)
@@ -134,11 +287,11 @@ def report():
 
 @app.route("/search")
 def search():
-    query = request.args.get("q", "")
+    query         = request.args.get("q", "")
     status_filter = request.args.get("status", "")
-    items = SAMPLE_ITEMS
+    items         = SAMPLE_ITEMS
     if query:
-        q = query.lower()
+        q     = query.lower()
         items = [i for i in items if q in i["name"].lower() or q in i["category"].lower() or q in i["location"].lower()]
     if status_filter:
         items = [i for i in items if i["status"] == status_filter.lower()]
@@ -150,8 +303,7 @@ def lost_items():
     items = [i for i in SAMPLE_ITEMS if i["status"] == "lost"]
     query = request.args.get("q", "")
     if query:
-        q = query.lower()
-        items = [i for i in items if q in i["name"].lower()]
+        items = [i for i in items if query.lower() in i["name"].lower()]
     return render_template("search.html", items=items, query=query, active_page="lost")
 
 
@@ -160,8 +312,7 @@ def found_items():
     items = [i for i in SAMPLE_ITEMS if i["status"] == "found"]
     query = request.args.get("q", "")
     if query:
-        q = query.lower()
-        items = [i for i in items if q in i["name"].lower()]
+        items = [i for i in items if query.lower() in i["name"].lower()]
     return render_template("search.html", items=items, query=query, active_page="found")
 
 
@@ -183,11 +334,23 @@ def item_detail(item_id):
     return render_template("item.html", item=item)
 
 
-# ── 404 handler ──────────────────────────────────────────────────────────────
+# ── Error handlers ────────────────────────────────────────────────────────────
+
 @app.errorhandler(404)
 def not_found(e):
     return render_template("404.html"), 404
 
 
+# ── Entry point ───────────────────────────────────────────────────────────────
+
 if __name__ == "__main__":
+    url = os.getenv("SUPABASE_URL", "NOT SET")
+    print(f"\n{'='*55}")
+    print(f"  Supabase URL : {url}")
+    if "your-project-id" in url or url == "NOT SET":
+        print("  ⚠  WARNING: .env has placeholder values — auth will not work.")
+        print("  → Paste your real SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in .env")
+    else:
+        print("  ✓  Supabase URL loaded — good to go.")
+    print(f"{'='*55}\n")
     app.run(debug=True, port=5000)
