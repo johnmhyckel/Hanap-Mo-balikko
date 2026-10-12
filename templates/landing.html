@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0,0" rel="stylesheet" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html { font-size: 15px; -webkit-font-smoothing: antialiased; }
@@ -420,7 +421,7 @@
   <!-- ── Search bar ── -->
   <div class="search-section" aria-label="Search for lost or found items">
     <form action="{{ url_for('search') }}" method="get" class="search-bar" role="search">
-      <span class="search-bar-icon" aria-hidden="true">&#128269;</span>
+      <span class="search-bar-icon material-symbols-outlined" aria-hidden="true">search</span>
       <input type="search" name="q" placeholder="Describe your lost item…" aria-label="Describe your lost item" />
       <div class="search-bar-divider" aria-hidden="true"></div>
       <select name="category" aria-label="Filter by category">
@@ -448,7 +449,7 @@
           {% if item.img %}
           <img src="{{ item.img }}" alt="{{ item.name }}" class="item-card-img" loading="lazy" />
           {% else %}
-          <div class="item-card-img" style="display:flex;align-items:center;justify-content:center;color:#cbd5e1;font-size:40px;" aria-hidden="true">&#128247;</div>
+          <div class="item-card-img material-symbols-outlined" style="display:flex;align-items:center;justify-content:center;color:#cbd5e1;font-size:40px;" aria-hidden="true">image</div>
           {% endif %}
           <div class="item-card-body">
             <span class="item-card-tag
@@ -465,14 +466,16 @@
               {{ 'Found' if item.status == 'found' else 'Lost' }}: {{ item.name }}
             </div>
             <div class="item-card-loc">
-              <span aria-hidden="true">&#128205;</span>{{ item.location }}
+              <span class="material-symbols-outlined" aria-hidden="true">location_on</span>{{ item.location }}
             </div>
             <div class="item-card-time">
-              <span aria-hidden="true">&#128336;</span>
+              <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
               {{ item.status | capitalize }} {{ item.ago }}
             </div>
           </div>
         </article>
+        {% else %}
+        <p class="text-muted" style="grid-column:1/-1;text-align:center;padding:var(--gap-xl);">No found items have been reported yet.</p>
         {% endfor %}
       </div>
     </div>
@@ -484,12 +487,12 @@
       <h2 class="hiw-title" id="hiw-heading">How It Works</h2>
       <div class="hiw-grid">
         <div class="hiw-step">
-          <div class="hiw-icon blue" aria-hidden="true">&#129309;</div>
+          <div class="hiw-icon blue material-symbols-outlined" aria-hidden="true">handshake</div>
           <div class="hiw-step-num">1. Report</div>
           <p class="hiw-step-desc">Post a found item or report something you've lost with details and photos.</p>
         </div>
         <div class="hiw-step">
-          <div class="hiw-icon dark" aria-hidden="true">&#128172;</div>
+          <div class="hiw-icon dark material-symbols-outlined" aria-hidden="true">chat</div>
           <div class="hiw-step-num">2. Verify</div>
           <p class="hiw-step-desc">Connect securely and verify ownership through our messaging system.</p>
         </div>
@@ -507,7 +510,7 @@
     <div class="cta-inner">
       <div class="cta-banner" role="complementary">
         <h2 class="cta-title">Help Someone Today</h2>
-        <p class="cta-desc">Join thousands of community members returning lost items to their rightful owners.</p>
+        <p class="cta-desc">Report a lost or found item to help start a return.</p>
         <a href="{{ url_for('dashboard') }}" class="btn-cta">Get Started</a>
       </div>
     </div>

@@ -36,7 +36,7 @@
         id="btn-lost"
         onclick="switchTab('lost', this)"
       >
-        <span aria-hidden="true">&#128148;</span> I Lost Something
+        <span class="material-symbols-outlined" aria-hidden="true">heart_broken</span> I Lost Something
       </button>
       <button
         class="tab-btn {% if report_type == 'found' %}active{% endif %}"
@@ -46,7 +46,7 @@
         id="btn-found"
         onclick="switchTab('found', this)"
       >
-        <span aria-hidden="true">&#128197;</span> I Found Something
+        <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span> I Found Something
       </button>
     </div>
 
@@ -78,7 +78,7 @@
               type="text"
               id="item_name"
               name="item_name"
-              placeholder="e.g. Blue Nike Backpack"
+              placeholder="Enter the item name"
               required
               autocomplete="off"
             />
@@ -153,7 +153,7 @@
             type="text"
             id="location"
             name="location"
-            placeholder="e.g. SM City CDO, Ground Floor near Starbucks"
+            placeholder="Building, floor, or nearby landmark"
             required
           />
           <p class="form-hint">Include the building, floor, or nearest landmark.</p>
@@ -174,7 +174,7 @@
           aria-label="Upload photos of the item"
           id="upload-zone"
         >
-          <span class="upload-zone-icon" aria-hidden="true">&#128247;</span>
+          <span class="upload-zone-icon material-symbols-outlined" aria-hidden="true">add_photo_alternate</span>
           <span class="upload-zone-text">Click to upload or drag and drop photos</span>
           <span class="upload-zone-hint">PNG or JPG — up to 10 MB each &nbsp;&middot;&nbsp; Up to 5 photos</span>
           <input
@@ -221,7 +221,7 @@
 
       <!-- ── Security notice ── -->
       <div class="security-notice" style="margin-bottom:var(--gap-xl);" role="note">
-        <span class="security-notice-icon" aria-hidden="true">&#128737;</span>
+        <span class="security-notice-icon material-symbols-outlined" aria-hidden="true">shield</span>
         <div class="security-notice-text">
           <strong>Your data is protected</strong>
           <p>We use encrypted storage and secure claiming processes. Your personal contact details are only shared when a verified match is confirmed by both parties.</p>
@@ -234,7 +234,7 @@
           Cancel
         </a>
         <button type="submit" class="btn btn-primary btn-lg" id="submit-btn">
-          <span aria-hidden="true">&#128196;</span>
+          <span class="material-symbols-outlined" aria-hidden="true">description</span>
           <span id="submit-label">Submit Lost Item Report</span>
         </button>
       </div>
@@ -275,23 +275,36 @@
       dateLabel.textContent   = 'Date Found';
       locLabel.textContent    = 'Where was it found?';
       submitLabel.textContent = 'Submit Found Item Report';
-      submitBtn.querySelector('[aria-hidden]').textContent = '✓';
+      submitBtn.querySelector('[aria-hidden]').textContent = 'check';
     } else {
       dateLabel.textContent   = 'Date Lost';
       locLabel.textContent    = 'Where was it lost?';
       submitLabel.textContent = 'Submit Lost Item Report';
-      submitBtn.querySelector('[aria-hidden]').textContent = '📄';
+      submitBtn.querySelector('[aria-hidden]').textContent = 'description';
     }
   }
 
   function handleFileChange(input) {
-    renderPreviews(Array.from(input.files));
+    renderPreviews(currentFiles.concat(Array.from(input.files)));
   }
 
   var currentFiles = [];
 
   function renderPreviews(files) {
-    currentFiles = files;
+    var validFiles = files.filter(function (file) {
+      return ['image/jpeg', 'image/png'].includes(file.type) && file.size <= 10 * 1024 * 1024;
+    });
+    if (validFiles.length !== files.length) {
+      showToast('Use JPEG or PNG images no larger than 10 MB.', 'error');
+    }
+    if (validFiles.length > 5) {
+      showToast('Upload no more than five photos per report.', 'error');
+      validFiles = validFiles.slice(0, 5);
+    }
+    currentFiles = validFiles;
+    var transfer = new DataTransfer();
+    currentFiles.forEach(function (file) { transfer.items.add(file); });
+    document.getElementById('photos').files = transfer.files;
     var zone    = document.getElementById('upload-zone');
     var preview = document.getElementById('file-preview');
     preview.innerHTML = '';

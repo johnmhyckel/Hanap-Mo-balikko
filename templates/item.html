@@ -27,14 +27,14 @@
       />
       {% else %}
       <div class="item-gallery-placeholder" aria-label="No photo available">
-        &#128247;
+        <span class="material-symbols-outlined" aria-hidden="true">image</span>
       </div>
       {% endif %}
       <div class="item-gallery-badge">
         <span class="badge {% if item.status == 'found' %}badge-found{% elif item.status == 'matched' %}badge-matched{% else %}badge-lost{% endif %}">
           {% if item.status == 'found' %}&#10003; Found
-          {% elif item.status == 'matched' %}&#10024; Matched
-          {% else %}&#128148; Lost
+          {% elif item.status == 'matched' %}<span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span> Matched
+          {% else %}<span class="material-symbols-outlined" aria-hidden="true">heart_broken</span> Lost
           {% endif %}
         </span>
       </div>
@@ -46,19 +46,19 @@
         <div>
           <h2 class="item-detail-title">{{ item.name }}</h2>
           <div class="item-detail-meta-row">
-            <span><span aria-hidden="true">&#127991;</span> {{ item.category }}</span>
-            <span><span aria-hidden="true">&#128205;</span> {{ item.location }}</span>
-            <span><span aria-hidden="true">&#128197;</span> {{ item.date }}</span>
-            <span><span aria-hidden="true">&#128336;</span> Reported {{ item.ago }}</span>
+            <span><span class="material-symbols-outlined" aria-hidden="true">sell</span> {{ item.category }}</span>
+            <span><span class="material-symbols-outlined" aria-hidden="true">location_on</span> {{ item.location }}</span>
+            <span><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span> {{ item.date }}</span>
+            <span><span class="material-symbols-outlined" aria-hidden="true">schedule</span> Reported {{ item.ago }}</span>
           </div>
         </div>
         <div style="display:flex;gap:var(--gap-sm);flex-shrink:0;">
-          <button class="btn btn-secondary btn-sm" id="save-btn" onclick="toggleSave(this)" aria-pressed="false" aria-label="Save this item to watchlist">
-            <span aria-hidden="true" id="save-icon">&#9825;</span>
+          <button class="btn btn-secondary btn-sm" id="save-btn" data-watchlist-item="{{ item.id }}" data-item-name="{{ item.name }}" onclick="toggleSave(this)" aria-pressed="false" aria-label="Save this item to watchlist">
+            <span class="material-symbols-outlined" aria-hidden="true" id="save-icon" data-watchlist-icon>favorite_border</span>
             <span id="save-label">Save Item</span>
           </button>
           <button class="btn btn-secondary btn-sm" onclick="shareItem()" aria-label="Share this item">
-            <span aria-hidden="true">&#128279;</span>
+            <span class="material-symbols-outlined" aria-hidden="true">link</span>
             Share
           </button>
         </div>
@@ -92,7 +92,7 @@
     {% if item.match %}
     <div class="card card-pad" role="note" aria-label="Match confidence details">
       <h3 style="font-size:var(--text-md);font-weight:700;color:var(--slate-800);margin-bottom:var(--gap-md);">
-        <span aria-hidden="true">&#10024;</span> Match Confidence
+        <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span> Match Confidence
       </h3>
       <div class="match-meter" style="margin-bottom:var(--gap-md);">
         <div class="match-meter-label">
@@ -127,14 +127,14 @@
     <!-- Map placeholder -->
     <div class="card card-pad">
       <h3 style="font-size:var(--text-md);font-weight:700;color:var(--slate-800);margin-bottom:var(--gap-md);">
-        <span aria-hidden="true">&#128506;</span> Last Known Location
+        <span class="material-symbols-outlined" aria-hidden="true">map</span> Last Known Location
       </h3>
       <div
         style="height:180px;background:var(--slate-100);border-radius:var(--radius-md);border:1px solid var(--color-border);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--slate-400);"
         role="img"
         aria-label="Map showing location: {{ item.location }}"
       >
-        <span style="font-size:36px;" aria-hidden="true">&#128506;</span>
+        <span class="material-symbols-outlined" style="font-size:36px;" aria-hidden="true">map</span>
         <span style="font-size:var(--text-sm);font-weight:600;color:var(--slate-600);">{{ item.location }}</span>
         <span style="font-size:var(--text-xs);">Interactive map coming soon</span>
       </div>
@@ -149,11 +149,11 @@
       <div class="claim-card-header">
         <div class="claim-card-header-title">
           {% if item.status == 'found' %}
-            &#128269; Claim This Item
+            <span class="material-symbols-outlined" aria-hidden="true">search</span> Claim This Item
           {% elif item.status == 'matched' %}
-            &#10024; Confirm Your Match
+            <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span> Confirm Your Match
           {% else %}
-            &#128148; This Item is Lost
+            <span class="material-symbols-outlined" aria-hidden="true">heart_broken</span> This Item is Lost
           {% endif %}
         </div>
         <div class="claim-card-header-sub">
@@ -171,15 +171,17 @@
 
         {% if item.status in ['found', 'matched'] %}
 
+        <form id="claim-form" method="post" action="{{ url_for('submit_claim', item_id=item.id) }}">
+
         <!-- Delivery method -->
         <div class="form-group">
           <label class="form-label" for="delivery-method">
             Return Method
           </label>
-          <select class="form-select" id="delivery-method" onchange="updateFees(this.value)" aria-label="Choose how you will receive the item">
-            <option value="pickup">&#128205; Arrange Pickup (Free)</option>
-            <option value="delivery">&#128230; Request Delivery (+₱150)</option>
-            <option value="dropoff">&#128188; Drop-off at Hub (+₱50)</option>
+          <select class="form-select" id="delivery-method" name="delivery_method" onchange="updateFees(this.value)" aria-label="Choose how you will receive the item">
+            <option value="pickup">Arrange Pickup (Free)</option>
+            <option value="delivery">Request Delivery (+₱150)</option>
+            <option value="dropoff">Drop-off at Hub (+₱50)</option>
           </select>
         </div>
 
@@ -212,9 +214,10 @@
               onclick="selectPayment(this)"
               aria-pressed="true"
               aria-label="Pay with GCash"
+              data-payment-method="GCash"
               type="button"
             >
-              <span class="pm-icon" aria-hidden="true">&#128179;</span>
+              <span class="pm-icon material-symbols-outlined" aria-hidden="true">credit_card</span>
               GCash
             </button>
             <button
@@ -222,9 +225,10 @@
               onclick="selectPayment(this)"
               aria-pressed="false"
               aria-label="Pay with PayMaya"
+              data-payment-method="PayMaya"
               type="button"
             >
-              <span class="pm-icon" aria-hidden="true">&#128184;</span>
+              <span class="pm-icon material-symbols-outlined" aria-hidden="true">account_balance_wallet</span>
               PayMaya
             </button>
             <button
@@ -232,20 +236,22 @@
               onclick="selectPayment(this)"
               aria-pressed="false"
               aria-label="Pay with Cash on pickup"
+              data-payment-method="Cash"
               type="button"
             >
-              <span class="pm-icon" aria-hidden="true">&#128181;</span>
+              <span class="pm-icon material-symbols-outlined" aria-hidden="true">payments</span>
               Cash
             </button>
           </div>
         </div>
+        <input type="hidden" id="payment-method-input" name="payment_method" value="GCash" />
 
         <hr class="claim-divider" />
 
         <!-- Proof of ownership note -->
         <div style="background:var(--blue-50);border:1px solid var(--blue-100);border-radius:var(--radius-md);padding:12px;margin-bottom:var(--gap-md);">
           <p style="font-size:var(--text-xs);color:var(--blue-700);line-height:1.6;">
-            <strong>&#128274; Ownership Verification</strong><br>
+            <strong><span class="material-symbols-outlined" aria-hidden="true">lock</span> Ownership Verification</strong><br>
             You will be asked to provide proof of ownership (receipt, photo, or unique description) before the claim is confirmed. Details are encrypted and only shared with the reporter.
           </p>
         </div>
@@ -254,29 +260,28 @@
         <button
           class="btn btn-primary w-full"
           style="justify-content:center;font-size:var(--text-md);"
-          onclick="startClaim()"
           id="claim-btn"
-          type="button"
+          type="submit"
         >
-          <span aria-hidden="true">&#128269;</span>
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
           Start Claim Process
         </button>
+        </form>
 
-        <button
+        <a
+          href="{{ url_for('messages', item_id=item.id) }}"
           class="btn btn-secondary w-full"
           style="justify-content:center;margin-top:var(--gap-sm);"
-          type="button"
-          onclick="contactReporter()"
         >
-          <span aria-hidden="true">&#128172;</span>
+          <span class="material-symbols-outlined" aria-hidden="true">chat</span>
           Message the Reporter
-        </button>
+        </a>
 
         {% else %}
         <!-- Lost item — no claim, different actions -->
         <div style="background:var(--amber-50);border:1px solid #fde68a;border-radius:var(--radius-md);padding:var(--gap-md);margin-bottom:var(--gap-md);">
           <p style="font-size:var(--text-sm);color:#92400e;line-height:1.6;">
-            <strong>&#128269; Still Searching</strong><br>
+            <strong><span class="material-symbols-outlined" aria-hidden="true">search</span> Still Searching</strong><br>
             This item has been reported as lost and is currently being searched for. If you've found it, report it to help the owner.
           </p>
         </div>
@@ -285,23 +290,22 @@
           class="btn btn-primary w-full"
           style="justify-content:center;font-size:var(--text-md);"
         >
-          <span aria-hidden="true">&#128197;</span>
+          <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>
           I Found This Item
         </a>
-        <button
+        <a
+          href="{{ url_for('messages', item_id=item.id) }}"
           class="btn btn-secondary w-full"
           style="justify-content:center;margin-top:var(--gap-sm);"
-          type="button"
-          onclick="contactReporter()"
         >
-          <span aria-hidden="true">&#128172;</span>
+          <span class="material-symbols-outlined" aria-hidden="true">chat</span>
           Contact the Owner
-        </button>
+        </a>
         {% endif %}
 
         
         <div class="claim-secure-note">
-          <span aria-hidden="true">&#128737;</span>
+          <span class="material-symbols-outlined" aria-hidden="true">shield</span>
           Secured by end-to-end encryption
         </div>
 
@@ -310,14 +314,15 @@
 
     <!-- Report concern -->
     <div style="margin-top:var(--gap-md);text-align:center;">
+      <form method="post" action="{{ url_for('report_concern', item_id=item.id) }}">
       <button
         style="font-size:var(--text-xs);color:var(--slate-400);background:none;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:4px;"
-        onclick="showToast('Your concern has been submitted. We will review this report.', 'info')"
-        type="button"
+        type="submit"
       >
         <span aria-hidden="true">&#9888;</span>
         Report a concern with this item
       </button>
+      </form>
     </div>
 
   </div><!-- /.right col -->
@@ -360,22 +365,7 @@
 
   /* ── Save / watchlist toggle ── */
   function toggleSave(btn) {
-    var saved   = btn.getAttribute('aria-pressed') === 'true';
-    var icon    = document.getElementById('save-icon');
-    var label   = document.getElementById('save-label');
-    btn.setAttribute('aria-pressed', String(!saved));
-    if (!saved) {
-      icon.textContent  = '&#9829;';
-      icon.innerHTML    = '&#9829;';
-      label.textContent = 'Saved';
-      btn.style.color   = 'var(--red-400)';
-      showToast('Item saved to your watchlist.', 'success');
-    } else {
-      icon.innerHTML    = '&#9825;';
-      label.textContent = 'Save Item';
-      btn.style.color   = '';
-      showToast('Item removed from watchlist.', 'info');
-    }
+    toggleWatchlist(btn.dataset.watchlistItem, btn);
   }
 
   /* ── Share ── */
@@ -385,33 +375,22 @@
         title: document.title,
         url:   window.location.href
       }).catch(function () {});
-    } else {
+    } else if (navigator.clipboard) {
       navigator.clipboard.writeText(window.location.href).then(function () {
         showToast('Link copied to clipboard.', 'success');
+      }).catch(function () {
+        showToast('Could not copy the item link.', 'error');
       });
+    } else {
+      showToast('Sharing is not supported in this browser.', 'error');
     }
   }
 
-  /* ── Claim flow ── */
-  function startClaim() {
-    var btn = document.getElementById('claim-btn');
-    btn.disabled     = true;
-    btn.innerHTML    = '&#9203; Processing…';
-    btn.style.opacity = '0.75';
-    /* Simulate async — in production this would submit the claim */
-    setTimeout(function () {
-      showToast('Claim started! Check your messages for next steps.', 'success');
-      btn.disabled     = false;
-      btn.innerHTML    = '&#10003; Claim Submitted';
-      btn.style.opacity = '';
-      btn.classList.replace('btn-primary', 'btn-secondary');
-    }, 1800);
-  }
-
-  /* ── Contact reporter ── */
-  function contactReporter() {
-    showToast('Opening secure message thread…', 'info');
-  }
+  document.querySelectorAll('[data-payment-method]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      document.getElementById('payment-method-input').value = button.dataset.paymentMethod;
+    });
+  });
 
   /* ── Animate match meter on load ── */
   (function animateMeter() {

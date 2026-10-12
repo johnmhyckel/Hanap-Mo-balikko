@@ -6,7 +6,7 @@
 
 {% block content %}
 <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;text-align:center;padding:var(--gap-2xl);">
-  <div style="font-size:72px;margin-bottom:var(--gap-lg);line-height:1;" aria-hidden="true">&#128269;</div>
+  <div class="material-symbols-outlined" style="font-size:72px;margin-bottom:var(--gap-lg);line-height:1;" aria-hidden="true">search</div>
   <h2 style="font-size:var(--text-2xl);font-weight:800;color:var(--slate-800);margin-bottom:var(--gap-sm);">
     We couldn't find that page
   </h2>
@@ -15,7 +15,7 @@
   </p>
   <div style="display:flex;gap:var(--gap-md);flex-wrap:wrap;justify-content:center;">
     <a href="{{ url_for('search') }}?q=" class="btn btn-primary btn-lg">
-      <span aria-hidden="true">&#128269;</span> Search All Items
+      <span class="material-symbols-outlined" aria-hidden="true">search</span> Search All Items
     </a>
     <a href="{{ url_for('dashboard') }}" class="btn btn-secondary btn-lg">
       <span aria-hidden="true">&#9783;</span> Go to Dashboard

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% set active_page = active_page or "found" %}
+{% set filters = filters or {} %}
 
 {% block title %}
   {% if query %}Search: {{ query }}{% else %}Browse Items{% endif %} — HanapMo, BalikKo
@@ -10,7 +11,7 @@
 <div class="topbar-search-wrap">
   <form action="{{ url_for('search') }}" method="get" role="search" aria-label="Search items">
     <div class="search-input-wrap">
-      <span class="search-icon" aria-hidden="true">&#128269;</span>
+      <span class="search-icon material-symbols-outlined" aria-hidden="true">search</span>
       <input
         type="search"
         name="q"
@@ -33,20 +34,20 @@
 <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--gap-md);margin-bottom:var(--gap-md);">
 
   <div class="filter-chips" role="group" aria-label="Filter by category" style="margin-bottom:0;">
-    <button class="chip active" onclick="setChip(this)" aria-pressed="true">
+    <button class="chip active" onclick="setChip(this)" data-category="" aria-pressed="true">
       <span aria-hidden="true">&#9783;</span> All Categories
     </button>
-    <button class="chip" onclick="setChip(this)" aria-pressed="false">
-      <span aria-hidden="true">&#128241;</span> Electronics
+    <button class="chip" onclick="setChip(this)" data-category="Electronics" aria-pressed="false">
+      <span class="material-symbols-outlined" aria-hidden="true">devices</span> Electronics
     </button>
-    <button class="chip" onclick="setChip(this)" aria-pressed="false">
-      <span aria-hidden="true">&#127873;</span> Bags &amp; Wallets
+    <button class="chip" onclick="setChip(this)" data-category="Bags,Wallet" aria-pressed="false">
+      <span class="material-symbols-outlined" aria-hidden="true">backpack</span> Bags &amp; Wallets
     </button>
-    <button class="chip" onclick="setChip(this)" aria-pressed="false">
-      <span aria-hidden="true">&#128205;</span> Within 5 km
+    <button class="chip" onclick="openLocationFilter()" aria-pressed="false">
+      <span class="material-symbols-outlined" aria-hidden="true">location_on</span> By Location
     </button>
-    <button class="chip" onclick="setChip(this)" aria-pressed="false">
-      <span aria-hidden="true">&#128197;</span> Last 7 Days
+    <button class="chip" onclick="setChip(this)" data-days="7" aria-pressed="false">
+      <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span> Last 7 Days
     </button>
   </div>
 
@@ -75,7 +76,7 @@
       </button>
     </div>
 
-    <button class="btn btn-secondary btn-sm" id="filters-btn" onclick="toggleFilters(this)" aria-expanded="false" aria-controls="advanced-filters">
+    <button type="button" class="btn btn-secondary btn-sm" id="filters-btn" onclick="toggleFilters(this)" aria-expanded="false" aria-controls="advanced-filters">
       <span aria-hidden="true">&#9638;</span> More Filters
     </button>
   </div>
@@ -83,34 +84,46 @@
 
 <!-- Advanced filters panel (toggled) -->
 <div id="advanced-filters" hidden style="margin-bottom:var(--gap-md);">
-  <div class="card card-pad" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:var(--gap-md);">
+  <form action="{{ url_for('search') }}" method="get" class="card card-pad" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:var(--gap-md);">
+    <input type="hidden" name="q" value="{{ query }}" />
+    <div class="form-group" style="margin-bottom:0;">
+      <label class="form-label" for="filter-category">Category</label>
+      <select class="form-select" id="filter-category" name="category">
+        <option value="" {% if not filters.category %}selected{% endif %}>All Categories</option>
+        <option value="Electronics" {% if filters.category == 'Electronics' %}selected{% endif %}>Electronics</option>
+        <option value="Bags" {% if filters.category == 'Bags' %}selected{% endif %}>Bags</option>
+        <option value="Wallet" {% if filters.category == 'Wallet' %}selected{% endif %}>Wallets</option>
+        <option value="Keys" {% if filters.category == 'Keys' %}selected{% endif %}>Keys</option>
+        <option value="Clothing" {% if filters.category == 'Clothing' %}selected{% endif %}>Clothing</option>
+      </select>
+    </div>
     <div class="form-group" style="margin-bottom:0;">
       <label class="form-label" for="filter-status">Status</label>
-      <select class="form-select" id="filter-status">
-        <option value="">All Statuses</option>
-        <option>Lost</option>
-        <option>Found</option>
-        <option>Matched</option>
+      <select class="form-select" id="filter-status" name="status">
+        <option value="" {% if not filters.status %}selected{% endif %}>All Statuses</option>
+        <option value="lost" {% if filters.status == 'lost' %}selected{% endif %}>Lost</option>
+        <option value="found" {% if filters.status == 'found' %}selected{% endif %}>Found</option>
+        <option value="matched" {% if filters.status == 'matched' %}selected{% endif %}>Matched</option>
       </select>
     </div>
     <div class="form-group" style="margin-bottom:0;">
       <label class="form-label" for="filter-date-from">Date From</label>
-      <input class="form-input" type="date" id="filter-date-from" />
+      <input class="form-input" type="date" id="filter-date-from" name="date_from" value="{{ filters.date_from }}" />
     </div>
     <div class="form-group" style="margin-bottom:0;">
       <label class="form-label" for="filter-date-to">Date To</label>
-      <input class="form-input" type="date" id="filter-date-to" />
+      <input class="form-input" type="date" id="filter-date-to" name="date_to" value="{{ filters.date_to }}" />
     </div>
     <div class="form-group" style="margin-bottom:0;">
       <label class="form-label" for="filter-location">Location</label>
-      <input class="form-input" type="text" id="filter-location" placeholder="e.g. SM City CDO" />
+      <input class="form-input" type="text" id="filter-location" name="location" value="{{ filters.location }}" placeholder="Filter by area or landmark" />
     </div>
     <div style="display:flex;align-items:flex-end;">
-      <button class="btn btn-primary w-full" style="justify-content:center;">
-        <span aria-hidden="true">&#128269;</span> Apply Filters
+      <button type="submit" class="btn btn-primary w-full" style="justify-content:center;">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span> Apply Filters
       </button>
     </div>
-  </div>
+  </form>
 </div>
 
 <!-- ── Results meta ── -->
@@ -139,33 +152,36 @@
         class="badge {% if item.status == 'found' %}badge-found{% else %}badge-lost{% endif %}"
         style="position:absolute;top:10px;left:10px;"
       >
-        {% if item.status == 'found' %}&#10003; Found{% else %}&#128148; Lost{% endif %}
+        {% if item.status == 'found' %}&#10003; Found{% else %}<span class="material-symbols-outlined" aria-hidden="true">heart_broken</span> Lost{% endif %}
       </span>
-      {% if item.match %}
       <button
-        class="icon-btn"
+        type="button"
+        class="icon-btn watchlist-btn"
+        data-watchlist-item="{{ item.id }}"
+        data-item-name="{{ item.name }}"
+        onclick="toggleWatchlist(this.dataset.watchlistItem, this)"
         style="position:absolute;top:10px;right:10px;background:rgba(253,253,255,.9);"
         aria-label="Save {{ item.name }} to your watchlist"
-      >&#9825;</button>
-      {% endif %}
+        aria-pressed="false"
+      ><span class="material-symbols-outlined" aria-hidden="true" data-watchlist-icon>favorite_border</span></button>
     </div>
     {% else %}
-    <div class="item-card-img-placeholder" aria-hidden="true">&#128247;</div>
+    <div class="item-card-img-placeholder material-symbols-outlined" aria-hidden="true">image</div>
     {% endif %}
 
     <div class="item-card-body">
       {% if item.match %}
       <div class="strong-match-label">
-        <span aria-hidden="true">&#10024;</span> Strong Match for Your Report
+        <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span> Strong Match for Your Report
       </div>
       {% endif %}
       <div class="item-card-name">{{ item.name }}</div>
       <div class="item-card-meta">
-        <span aria-hidden="true">&#128205;</span>
+        <span class="material-symbols-outlined" aria-hidden="true">location_on</span>
         <span>{{ item.location }}</span>
       </div>
       <div class="item-card-meta">
-        <span aria-hidden="true">&#128336;</span>
+        <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
         <span>{{ item.ago }}</span>
       </div>
       <div class="item-card-footer">
@@ -180,7 +196,7 @@
         class="btn btn-primary w-full"
         style="justify-content:center;margin-top:var(--gap-sm);"
       >
-        <span aria-hidden="true">&#128269;</span> View Details &amp; Claim
+        <span class="material-symbols-outlined" aria-hidden="true">search</span> View Details &amp; Claim
       </a>
       {% else %}
       <a
@@ -195,13 +211,13 @@
   </article>
   {% else %}
   <div style="grid-column:1/-1;text-align:center;padding:var(--gap-2xl);color:var(--slate-400);">
-    <div style="font-size:48px;margin-bottom:var(--gap-md);" aria-hidden="true">&#128269;</div>
+    <div class="material-symbols-outlined" style="font-size:48px;margin-bottom:var(--gap-md);" aria-hidden="true">search</div>
     <p style="font-size:var(--text-lg);font-weight:700;color:var(--slate-600);">No matching items found</p>
     <p style="font-size:var(--text-sm);margin-top:6px;color:var(--slate-400);">
       Try a different keyword, or be the first to report this item.
     </p>
     <a href="{{ url_for('report') }}" class="btn btn-primary" style="margin-top:var(--gap-lg);">
-      <span aria-hidden="true">&#128196;</span> Report This Missing Item
+      <span class="material-symbols-outlined" aria-hidden="true">description</span> Report This Missing Item
     </a>
   </div>
   {% endfor %}
@@ -209,28 +225,31 @@
 
 <!-- ── Pagination ── -->
 <nav class="pagination" aria-label="Page navigation" id="pagination-wrap" hidden>
-  <button class="page-btn arrow" aria-label="Go to previous page">&#8249;</button>
-  <button class="page-btn active" aria-label="Page 1, current page" aria-current="page">1</button>
-  <button class="page-btn" aria-label="Go to page 2">2</button>
-  <button class="page-btn" aria-label="Go to page 3">3</button>
-  <span style="color:var(--slate-400);font-size:var(--text-sm);padding:0 4px;">…</span>
-  <button class="page-btn arrow" aria-label="Go to next page">&#8250;</button>
+  <button class="page-btn arrow" id="page-prev" type="button" aria-label="Go to previous page">&#8249;</button>
+  <span id="page-status" aria-live="polite"></span>
+  <button class="page-btn arrow" id="page-next" type="button" aria-label="Go to next page">&#8250;</button>
 </nav>
 
 {% endblock %}
 
 {% block extra_js %}
 <script>
-  /* Show pagination immediately */
-  document.getElementById('pagination-wrap').removeAttribute('hidden');
-
   function setChip(btn) {
-    document.querySelectorAll('.chip').forEach(function (c) {
-      c.classList.remove('active');
-      c.setAttribute('aria-pressed', 'false');
-    });
-    btn.classList.add('active');
-    btn.setAttribute('aria-pressed', 'true');
+    var params = new URLSearchParams(window.location.search);
+    var category = btn.dataset.category || '';
+    var days = btn.dataset.days || '';
+    params.delete('category');
+    params.delete('days');
+    if (category) params.set('category', category);
+    if (days) params.set('days', days);
+    window.location.search = params.toString();
+  }
+
+  function openLocationFilter() {
+    var btn = document.getElementById('filters-btn');
+    var locationInput = document.getElementById('filter-location');
+    if (btn.getAttribute('aria-expanded') !== 'true') toggleFilters(btn);
+    locationInput.focus();
   }
 
   function setView(mode, btn) {
@@ -260,16 +279,31 @@
     }
   }
 
-  /* Pagination active state */
-  document.querySelectorAll('.page-btn:not(.arrow)').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      document.querySelectorAll('.page-btn:not(.arrow)').forEach(function (b) {
-        b.classList.remove('active');
-        b.removeAttribute('aria-current');
-      });
-      btn.classList.add('active');
-      btn.setAttribute('aria-current', 'page');
+  var cards = Array.from(document.querySelectorAll('#search-real > .item-card'));
+  var pageSize = 4;
+  var pageCount = Math.ceil(cards.length / pageSize);
+  var currentPage = 1;
+  var pager = document.getElementById('pagination-wrap');
+  var pageStatus = document.getElementById('page-status');
+  var previousButton = document.getElementById('page-prev');
+  var nextButton = document.getElementById('page-next');
+
+  function showPage(page) {
+    currentPage = Math.min(Math.max(page, 1), pageCount);
+    cards.forEach(function (card, index) {
+      card.hidden = index < (currentPage - 1) * pageSize || index >= currentPage * pageSize;
+      card.style.display = card.hidden ? 'none' : '';
     });
-  });
+    pageStatus.textContent = 'Page ' + currentPage + ' of ' + pageCount;
+    previousButton.disabled = currentPage === 1;
+    nextButton.disabled = currentPage === pageCount;
+  }
+
+  if (pageCount > 1) {
+    pager.removeAttribute('hidden');
+    previousButton.addEventListener('click', function () { showPage(currentPage - 1); });
+    nextButton.addEventListener('click', function () { showPage(currentPage + 1); });
+    showPage(1);
+  }
 </script>
 {% endblock %}

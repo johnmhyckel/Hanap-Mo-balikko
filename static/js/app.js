@@ -130,7 +130,7 @@ document.addEventListener('click', function (e) {
       btn.style.opacity     = '0.65';
       btn.style.cursor      = 'not-allowed';
       btn.dataset.original  = btn.innerHTML;
-      btn.innerHTML         = '&#9203; Submitting…';
+      btn.innerHTML         = '<span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span> Submitting…';
 
       setTimeout(function () {
         btn.disabled      = false;
@@ -139,6 +139,17 @@ document.addEventListener('click', function (e) {
         btn.innerHTML     = btn.dataset.original;
       }, 6000);
     });
+  });
+})();
+
+(function setupSuccessFlashDismiss() {
+  document.querySelectorAll('.flash-message.success').forEach(function (message) {
+    setTimeout(function () {
+      message.style.transition = 'opacity .3s ease, transform .3s ease';
+      message.style.opacity = '0';
+      message.style.transform = 'translateY(-4px)';
+      setTimeout(function () { message.remove(); }, 320);
+    }, 5000);
   });
 })();
 
@@ -170,9 +181,9 @@ function showToast(message, type) {
   }
 
   var icons = {
-    success: '&#10003;',
-    error:   '&#9888;',
-    info:    '&#9432;',
+    success: 'check',
+    error:   'warning',
+    info:    'info',
   };
   var colors = {
     success: { bg: '#ecfdf5', border: '#86efac', text: '#166534' },
@@ -200,7 +211,7 @@ function showToast(message, type) {
     transform:    'translateY(8px)',
     transition:   'opacity .25s, transform .25s',
   });
-  toast.innerHTML = '<span aria-hidden="true">' + (icons[type] || icons.info) + '</span>' + message;
+  toast.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">' + (icons[type] || icons.info) + '</span>' + message;
   container.appendChild(toast);
 
   requestAnimationFrame(function () {
@@ -217,6 +228,50 @@ function showToast(message, type) {
   }, 3800);
 }
 
+function toggleWatchlist(itemId, button) {
+  var key = String(itemId);
+  var savedItems = [];
+  try {
+    savedItems = JSON.parse(localStorage.getItem('hanapmo.watchlist') || '[]').map(String);
+  } catch (error) {
+    savedItems = [];
+  }
+  var saved = !savedItems.includes(key);
+  savedItems = saved ? savedItems.concat(key) : savedItems.filter(function (id) { return id !== key; });
+  try {
+    localStorage.setItem('hanapmo.watchlist', JSON.stringify(savedItems));
+  } catch (error) {
+    showToast('Could not update the watchlist in this browser.', 'error');
+    return;
+  }
+  if (button) {
+    button.setAttribute('aria-pressed', String(saved));
+    var icon = button.querySelector('[data-watchlist-icon]');
+    if (icon) icon.textContent = saved ? 'favorite' : 'favorite_border';
+    var label = button.querySelector('#save-label');
+    if (label) label.textContent = saved ? 'Saved' : 'Save Item';
+    button.setAttribute('aria-label', (saved ? 'Remove ' : 'Save ') + (button.dataset.itemName || 'item') + ' ' + (saved ? 'from' : 'to') + ' your watchlist');
+  }
+  showToast(saved ? 'Item saved to your watchlist.' : 'Item removed from your watchlist.', saved ? 'success' : 'info');
+}
+
+(function restoreWatchlist() {
+  var savedItems = [];
+  try {
+    savedItems = JSON.parse(localStorage.getItem('hanapmo.watchlist') || '[]').map(String);
+  } catch (error) {
+    savedItems = [];
+  }
+  document.querySelectorAll('[data-watchlist-item]').forEach(function (button) {
+    var saved = savedItems.includes(button.dataset.watchlistItem);
+    button.setAttribute('aria-pressed', String(saved));
+    var icon = button.querySelector('[data-watchlist-icon]');
+    if (icon) icon.textContent = saved ? 'favorite' : 'favorite_border';
+    var label = button.querySelector('#save-label');
+    if (label) label.textContent = saved ? 'Saved' : 'Save Item';
+  });
+})();
+
 /* ----------------------------------------------------------
    Image lazy-load fallback
    Replaces broken images with a styled placeholder so layout
@@ -226,9 +281,9 @@ function showToast(message, type) {
   function attachFallback(img) {
     img.addEventListener('error', function () {
       var ph = document.createElement('div');
-      ph.className = 'item-card-img-placeholder';
+      ph.className = 'item-card-img-placeholder material-symbols-outlined';
       ph.setAttribute('aria-hidden', 'true');
-      ph.textContent = '🖼';
+      ph.textContent = 'image';
       img.replaceWith(ph);
     });
   }
