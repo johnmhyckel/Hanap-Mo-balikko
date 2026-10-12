@@ -93,6 +93,7 @@
 
   /* ── Toggle switch ── */
   .toggle-switch {
+    display:    inline-block;
     position:  relative;
     width:     44px;
     height:    24px;
@@ -158,6 +159,7 @@
     flex-shrink:     0;
     border:          3px solid var(--color-border);
   }
+  .profile-avatar-big img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
   .profile-avatar-actions { display: flex; flex-direction: column; gap: var(--gap-sm); }
   .profile-avatar-actions p { font-size: var(--text-xs); color: var(--slate-400); }
 
@@ -231,13 +233,13 @@
   <!-- ── Left nav ── -->
   <nav class="settings-nav" aria-label="Settings sections">
     <div class="settings-nav-title">Settings</div>
-    <a href="#profile"       class="active"><span class="settings-nav-icon">&#128100;</span> Account Profile</a>
-    <a href="#appearance">           <span class="settings-nav-icon">&#127763;</span> Appearance</a>
-    <a href="#notifications">        <span class="settings-nav-icon">&#128276;</span> Notifications</a>
-    <a href="#privacy">              <span class="settings-nav-icon">&#128274;</span> Privacy &amp; Safety</a>
-    <a href="#language">             <span class="settings-nav-icon">&#127760;</span> Language &amp; Region</a>
+    <a href="#profile"       class="active"><span class="settings-nav-icon material-symbols-outlined">person</span> Account Profile</a>
+    <a href="#appearance">           <span class="settings-nav-icon material-symbols-outlined">dark_mode</span> Appearance</a>
+    <a href="#notifications">        <span class="settings-nav-icon material-symbols-outlined">notifications</span> Notifications</a>
+    <a href="#privacy">              <span class="settings-nav-icon material-symbols-outlined">lock</span> Privacy &amp; Safety</a>
+    <a href="#language">             <span class="settings-nav-icon material-symbols-outlined">language</span> Language &amp; Region</a>
     <a href="#account-preferences">  <span class="settings-nav-icon">&#9881;</span> Account Preferences</a>
-    <a href="#security">             <span class="settings-nav-icon">&#128737;</span> Security</a>
+    <a href="#security">             <span class="settings-nav-icon material-symbols-outlined">shield</span> Security</a>
     <a href="#danger">               <span class="settings-nav-icon">&#9888;</span> Danger Zone</a>
   </nav>
 
@@ -247,21 +249,26 @@
     <!-- ═══ Account Profile ═══ -->
     <section class="settings-card" id="profile" aria-labelledby="profile-heading">
       <div class="settings-card-header">
-        <div class="settings-card-header-icon" aria-hidden="true">&#128100;</div>
+        <div class="settings-card-header-icon material-symbols-outlined" aria-hidden="true">person</div>
         <div>
           <h2 id="profile-heading">Account Profile</h2>
           <p>Your public identity on HanapMo, BalikKo</p>
         </div>
       </div>
       <div class="settings-card-body">
+        <form id="profile-form" method="post" action="{{ url_for('settings') }}" enctype="multipart/form-data">
 
         <!-- Avatar -->
         <div class="profile-avatar-row">
-          <div class="profile-avatar-big" aria-hidden="true">MS</div>
+          <div class="profile-avatar-big" id="profile-avatar" data-initials="{{ current_user.initials if current_user else '' }}" aria-hidden="true">
+            {% if current_user and current_user.photo_url %}<img src="{{ current_user.photo_url }}" alt="" />{% elif current_user %}{{ current_user.initials }}{% endif %}
+          </div>
           <div class="profile-avatar-actions">
-            <button class="btn btn-secondary btn-sm">&#128247; Change Photo</button>
-            <button class="btn btn-ghost btn-sm" style="color:var(--red-500);">Remove Photo</button>
-            <p>JPG, PNG or GIF · Max 2 MB</p>
+            <input type="file" id="profile-photo-input" name="profile_photo" class="sr-only" accept="image/png,image/jpeg" />
+            <input type="hidden" id="remove-profile-photo" name="remove_profile_photo" value="false" />
+            <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('profile-photo-input').click()"><span class="material-symbols-outlined" aria-hidden="true">photo_camera</span> Change Photo</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="removeProfilePhoto()" style="color:var(--red-500);">Remove Photo</button>
+            <p>JPEG or PNG · Max 10 MB</p>
           </div>
         </div>
 
@@ -272,7 +279,7 @@
             <div class="setting-row-desc">Shown on your reports and messages</div>
           </div>
           <div class="setting-row-control">
-            <input class="form-input" type="text" value="{{ current_user.name if current_user else '' }}" style="width:220px;" aria-label="Full name" />
+            <input class="form-input" type="text" name="name" value="{{ current_user.name if current_user else '' }}" style="width:220px;" aria-label="Full name" required />
           </div>
         </div>
 
@@ -283,7 +290,7 @@
             <div class="setting-row-desc">Your unique handle on the platform</div>
           </div>
           <div class="setting-row-control">
-            <input class="form-input" type="text" value="@{{ current_user.name.lower().replace(' ', '.') if current_user else '' }}" style="width:220px;" aria-label="Username" />
+            <input class="form-input" type="text" name="username" value="{{ current_user.username if current_user and current_user.username else '' }}" style="width:220px;" aria-label="Username" />
           </div>
         </div>
 
@@ -294,8 +301,7 @@
             <div class="setting-row-desc">Used for login and important alerts</div>
           </div>
           <div class="setting-row-control" style="display:flex;gap:var(--gap-sm);align-items:center;">
-            <input class="form-input" type="email" value="{{ current_user.email if current_user else '' }}" style="width:220px;" aria-label="Email address" />
-            <span style="font-size:11px;font-weight:700;color:var(--green-600);background:var(--green-50);border:1px solid #bbf7d0;padding:2px 8px;border-radius:999px;white-space:nowrap;">&#10003; Verified</span>
+            <input class="form-input" type="email" name="email" value="{{ current_user.email if current_user else '' }}" style="width:220px;" aria-label="Email address" required />
           </div>
         </div>
 
@@ -306,7 +312,7 @@
             <div class="setting-row-desc">Optional · used for item recovery coordination</div>
           </div>
           <div class="setting-row-control">
-            <input class="form-input" type="tel" placeholder="+63 9XX XXX XXXX" style="width:220px;" aria-label="Phone number" />
+            <input class="form-input" type="tel" name="phone" value="{{ current_user.phone if current_user and current_user.phone else '' }}" placeholder="+63 9XX XXX XXXX" style="width:220px;" aria-label="Phone number" />
           </div>
         </div>
 
@@ -317,20 +323,21 @@
             <div class="setting-row-desc">Short description visible on your public profile</div>
           </div>
           <div class="setting-row-control">
-            <textarea class="form-textarea" style="width:280px;min-height:80px;" aria-label="Bio">Community member helping return lost items in CDO.</textarea>
+            <textarea class="form-textarea" name="bio" style="width:280px;min-height:80px;" aria-label="Bio">{{ current_user.bio if current_user and current_user.bio else '' }}</textarea>
           </div>
         </div>
 
         <div style="display:flex;justify-content:flex-end;padding-top:var(--gap-md);">
-          <button class="btn btn-primary">&#10003; Save Profile</button>
+          <button type="submit" class="btn btn-primary">&#10003; Save Profile</button>
         </div>
+        </form>
       </div>
     </section>
 
     <!-- ═══ Appearance ═══ -->
     <section class="settings-card" id="appearance" aria-labelledby="appearance-heading">
       <div class="settings-card-header">
-        <div class="settings-card-header-icon" aria-hidden="true">&#127763;</div>
+        <div class="settings-card-header-icon material-symbols-outlined" aria-hidden="true">dark_mode</div>
         <div>
           <h2 id="appearance-heading">Appearance</h2>
           <p>Customize how the app looks for you</p>
@@ -345,16 +352,16 @@
           </div>
           <div class="setting-row-control">
             <div class="theme-options" role="group" aria-label="Select theme">
-              <button class="theme-btn active" aria-pressed="true">
+              <button class="theme-btn active" data-theme-choice="light" aria-pressed="true">
                 <span class="theme-btn-icon">&#9728;</span>
                 Light
               </button>
-              <button class="theme-btn" aria-pressed="false">
-                <span class="theme-btn-icon">&#127761;</span>
+              <button class="theme-btn" data-theme-choice="dark" aria-pressed="false">
+                <span class="theme-btn-icon material-symbols-outlined">dark_mode</span>
                 Dark
               </button>
-              <button class="theme-btn" aria-pressed="false">
-                <span class="theme-btn-icon">&#128187;</span>
+              <button class="theme-btn" data-theme-choice="system" aria-pressed="false">
+                <span class="theme-btn-icon material-symbols-outlined">desktop_windows</span>
                 System
               </button>
             </div>
@@ -367,7 +374,7 @@
             <div class="setting-row-desc">Adjust text size across the app</div>
           </div>
           <div class="setting-row-control">
-            <select class="setting-select" aria-label="Font size">
+              <select class="setting-select" id="font-size-setting" aria-label="Font size">
               <option>Small</option>
               <option selected>Medium (Default)</option>
               <option>Large</option>
@@ -382,7 +389,7 @@
           </div>
           <div class="setting-row-control">
             <label class="toggle-switch" aria-label="Compact mode">
-              <input type="checkbox" />
+              <input type="checkbox" id="compact-mode-setting" />
               <span class="toggle-track"></span>
             </label>
           </div>
@@ -395,7 +402,7 @@
           </div>
           <div class="setting-row-control">
             <label class="toggle-switch" aria-label="Reduce motion">
-              <input type="checkbox" />
+              <input type="checkbox" id="reduce-motion-setting" />
               <span class="toggle-track"></span>
             </label>
           </div>
@@ -407,7 +414,7 @@
     <!-- ═══ Notifications ═══ -->
     <section class="settings-card" id="notifications" aria-labelledby="notif-heading">
       <div class="settings-card-header">
-        <div class="settings-card-header-icon" aria-hidden="true">&#128276;</div>
+        <div class="settings-card-header-icon material-symbols-outlined" aria-hidden="true">notifications</div>
         <div>
           <h2 id="notif-heading">Notifications</h2>
           <p>Control when and how you are alerted</p>
@@ -502,7 +509,7 @@
     <!-- ═══ Privacy & Safety ═══ -->
     <section class="settings-card" id="privacy" aria-labelledby="privacy-heading">
       <div class="settings-card-header">
-        <div class="settings-card-header-icon" aria-hidden="true">&#128274;</div>
+        <div class="settings-card-header-icon material-symbols-outlined" aria-hidden="true">lock</div>
         <div>
           <h2 id="privacy-heading">Privacy &amp; Safety</h2>
           <p>Manage who can see your information</p>
@@ -597,7 +604,7 @@
             <div class="setting-row-desc">Manage users you have blocked</div>
           </div>
           <div class="setting-row-control">
-            <button class="btn btn-secondary btn-sm">Manage Block List</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="showToast('The block list is empty.', 'info')">Manage Block List</button>
           </div>
         </div>
 
@@ -607,7 +614,7 @@
     <!-- ═══ Language & Region ═══ -->
     <section class="settings-card" id="language" aria-labelledby="lang-heading">
       <div class="settings-card-header">
-        <div class="settings-card-header-icon" aria-hidden="true">&#127760;</div>
+        <div class="settings-card-header-icon material-symbols-outlined" aria-hidden="true">language</div>
         <div>
           <h2 id="lang-heading">Language &amp; Region</h2>
           <p>Localization and formatting preferences</p>
@@ -655,7 +662,7 @@
           </div>
           <div class="setting-row-control">
             <select class="setting-select" aria-label="Date format">
-              <option selected>MMM DD, YYYY (May 28, 2026)</option>
+              <option selected>MMM DD, YYYY</option>
               <option>DD/MM/YYYY</option>
               <option>MM/DD/YYYY</option>
               <option>YYYY-MM-DD</option>
@@ -792,7 +799,7 @@
     <!-- ═══ Security ═══ -->
     <section class="settings-card" id="security" aria-labelledby="sec-heading">
       <div class="settings-card-header">
-        <div class="settings-card-header-icon" aria-hidden="true">&#128737;</div>
+        <div class="settings-card-header-icon material-symbols-outlined" aria-hidden="true">shield</div>
         <div>
           <h2 id="sec-heading">Security</h2>
           <p>Password, 2FA, and active sessions</p>
@@ -803,10 +810,10 @@
         <div class="setting-row">
           <div class="setting-row-info">
             <div class="setting-row-label">Password</div>
-            <div class="setting-row-desc">Last changed 3 months ago</div>
+            <div class="setting-row-desc">Change your password using the reset flow.</div>
           </div>
           <div class="setting-row-control">
-            <button class="btn btn-secondary btn-sm">&#128274; Change Password</button>
+            <a class="btn btn-secondary btn-sm" href="{{ url_for('forgot_password') }}"><span class="material-symbols-outlined" aria-hidden="true">lock</span> Change Password</a>
           </div>
         </div>
 
@@ -816,8 +823,8 @@
             <div class="setting-row-desc">Add an extra layer of security to your login</div>
           </div>
           <div class="setting-row-control" style="display:flex;align-items:center;gap:var(--gap-sm);">
-            <span style="font-size:11px;font-weight:700;color:var(--amber-500);background:var(--amber-50);border:1px solid #fde68a;padding:2px 8px;border-radius:999px;">Not Enabled</span>
-            <button class="btn btn-secondary btn-sm">Enable 2FA</button>
+            <span style="font-size:11px;font-weight:700;color:var(--amber-500);background:var(--amber-50);border:1px solid #fde68a;padding:2px 8px;border-radius:999px;">Not Configured</span>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="showToast('Two-factor authentication is not configured for this app yet.', 'info')">Enable 2FA</button>
           </div>
         </div>
 
@@ -834,36 +841,9 @@
           </div>
         </div>
 
-        <!-- Active sessions -->
         <div class="setting-row" style="align-items:flex-start;flex-direction:column;gap:var(--gap-md);">
           <div class="setting-row-label">Active Sessions</div>
-          <div style="width:100%;">
-            <div class="session-row">
-              <span class="session-icon" aria-hidden="true">&#128187;</span>
-              <div class="session-info">
-                <strong>Windows · Chrome 124</strong>
-                <span>Cagayan de Oro City · Active now</span>
-              </div>
-              <span class="session-current-tag">This device</span>
-            </div>
-            <div class="session-row">
-              <span class="session-icon" aria-hidden="true">&#128241;</span>
-              <div class="session-info">
-                <strong>Android · Chrome Mobile</strong>
-                <span>Cagayan de Oro City · 2 days ago</span>
-              </div>
-              <button class="btn btn-ghost btn-sm" style="color:var(--red-500);font-size:11px;">Revoke</button>
-            </div>
-            <div class="session-row">
-              <span class="session-icon" aria-hidden="true">&#128187;</span>
-              <div class="session-info">
-                <strong>macOS · Safari</strong>
-                <span>Manila · 1 week ago</span>
-              </div>
-              <button class="btn btn-ghost btn-sm" style="color:var(--red-500);font-size:11px;">Revoke</button>
-            </div>
-          </div>
-          <button class="btn btn-danger btn-sm">&#128683; Sign Out All Other Devices</button>
+          <p class="text-muted">No additional active sessions.</p>
         </div>
 
       </div>
@@ -910,7 +890,7 @@
             <div class="setting-row-desc">Download a copy of all your reports, messages, and account data</div>
           </div>
           <div class="setting-row-control">
-            <button class="btn btn-secondary btn-sm">&#128229; Export Data</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="exportSettingsData()"><span class="material-symbols-outlined" aria-hidden="true">file_download</span> Export Data</button>
           </div>
         </div>
 
@@ -920,7 +900,7 @@
             <div class="setting-row-desc">Temporarily hide your profile and reports. You can reactivate anytime.</div>
           </div>
           <div class="setting-row-control">
-            <button class="btn btn-danger btn-sm">Deactivate Account</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="showToast('Account deactivation requires a configured Supabase admin action.', 'error')">Deactivate Account</button>
           </div>
         </div>
 
@@ -930,7 +910,7 @@
             <div class="setting-row-desc">Permanently delete your account, reports, and all associated data. This cannot be undone.</div>
           </div>
           <div class="setting-row-control">
-            <button class="btn btn-danger btn-sm" style="background:var(--red-500);color:#fff;border-color:var(--red-500);">&#128465; Delete Account</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="showToast('Account deletion requires a configured Supabase admin action.', 'error')" style="background:var(--red-500);color:#fff;border-color:var(--red-500);"><span class="material-symbols-outlined" aria-hidden="true">delete</span> Delete Account</button>
           </div>
         </div>
 
@@ -964,17 +944,130 @@
 
     window.addEventListener('scroll', onScroll, { passive: true });
 
-    /* ── Theme button toggle ── */
-    document.querySelectorAll('.theme-btn').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        document.querySelectorAll('.theme-btn').forEach(function (b) {
-          b.classList.remove('active');
-          b.setAttribute('aria-pressed', 'false');
-        });
-        btn.classList.add('active');
-        btn.setAttribute('aria-pressed', 'true');
+    var storageKey = 'hanapmo.settings.v1';
+    var preferences = {};
+    try {
+      preferences = JSON.parse(localStorage.getItem(storageKey) || '{}');
+    } catch (error) {
+      preferences = {};
+    }
+
+    function savePreferences() {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(preferences));
+      } catch (error) {
+        showToast('Could not save preferences in this browser.', 'error');
+      }
+    }
+
+    function keyFor(control) {
+      return control.id || control.getAttribute('aria-label') || control.closest('label')?.getAttribute('aria-label');
+    }
+
+    function applyPreferences() {
+      document.querySelectorAll('.settings-card select, .settings-card input[type="checkbox"]').forEach(function (control) {
+        var key = keyFor(control);
+        if (!key || !preferences.controls || !(key in preferences.controls)) return;
+        if (control.type === 'checkbox') control.checked = preferences.controls[key];
+        else control.value = preferences.controls[key];
+      });
+
+      var theme = preferences.theme || 'light';
+      var resolvedTheme = theme === 'system'
+        ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+        : theme;
+      document.documentElement.setAttribute('data-theme', resolvedTheme);
+      document.querySelectorAll('.theme-btn').forEach(function (button) {
+        var selected = button.dataset.themeChoice === theme;
+        button.classList.toggle('active', selected);
+        button.setAttribute('aria-pressed', String(selected));
+      });
+
+      var fontSize = document.getElementById('font-size-setting').value;
+      document.documentElement.style.fontSize = fontSize === 'Small' ? '13px' : fontSize === 'Large' ? '16px' : '14px';
+      document.documentElement.setAttribute('data-compact', String(document.getElementById('compact-mode-setting').checked));
+      document.documentElement.setAttribute('data-reduce-motion', String(document.getElementById('reduce-motion-setting').checked));
+    }
+
+    document.querySelectorAll('.theme-btn').forEach(function (button) {
+      button.addEventListener('click', function () {
+        preferences.theme = button.dataset.themeChoice;
+        savePreferences();
+        applyPreferences();
       });
     });
+
+    document.querySelectorAll('.settings-card select, .settings-card input[type="checkbox"]').forEach(function (control) {
+      control.addEventListener('change', function () {
+        var key = keyFor(control);
+        if (!key) return;
+        preferences.controls = preferences.controls || {};
+        preferences.controls[key] = control.type === 'checkbox' ? control.checked : control.value;
+        savePreferences();
+        applyPreferences();
+        showToast('Preference saved on this device.', 'success');
+      });
+    });
+
+    document.getElementById('profile-photo-input').addEventListener('change', function (event) {
+      var file = event.target.files[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        showToast('Choose an image smaller than 2 MB.', 'error');
+        event.target.value = '';
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function () {
+        var avatar = document.getElementById('profile-avatar');
+        var image = document.createElement('img');
+        image.src = reader.result;
+        image.alt = '';
+        avatar.replaceChildren(image);
+        document.getElementById('remove-profile-photo').value = 'false';
+        showToast('Photo preview updated for this session.', 'success');
+      };
+      reader.readAsDataURL(file);
+    });
+
+    applyPreferences();
   })();
+
+  function removeProfilePhoto() {
+    var avatar = document.getElementById('profile-avatar');
+    avatar.textContent = avatar.dataset.initials;
+    document.getElementById('profile-photo-input').value = '';
+    document.getElementById('remove-profile-photo').value = 'true';
+    showToast('Profile photo removed from this preview.', 'info');
+  }
+
+  function revokeSession(button) {
+    var row = button.closest('.session-row');
+    if (!window.confirm('Revoke this displayed session?')) return;
+    row.remove();
+    showToast('Session removed from this device list.', 'success');
+  }
+
+  function revokeOtherSessions() {
+    var sessions = Array.from(document.querySelectorAll('.session-row'));
+    var otherSessions = sessions.filter(function (row) { return !row.querySelector('.session-current-tag'); });
+    otherSessions.forEach(function (row) { row.remove(); });
+    showToast(otherSessions.length ? 'Other displayed sessions were removed.' : 'There are no other sessions to remove.', 'info');
+  }
+
+  function exportSettingsData() {
+    var form = document.getElementById('profile-form');
+    var payload = {
+      profile: Object.fromEntries(new FormData(form).entries()),
+      preferences: localStorage.getItem('hanapmo.settings.v1') || '{}',
+      exportedAt: new Date().toISOString()
+    };
+    var url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = 'hanapmo-settings.json';
+    link.click();
+    URL.revokeObjectURL(url);
+  }
 </script>
 {% endblock %}

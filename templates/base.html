@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0,0" rel="stylesheet" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
   {% block extra_css %}{% endblock %}
 </head>
@@ -16,7 +17,7 @@
   <!-- ── Sidebar ── -->
   <aside class="sidebar" id="sidebar" role="navigation" aria-label="Main navigation">
     <div class="sidebar-logo">
-      <div class="sidebar-logo-icon" aria-hidden="true">&#128269;</div>
+      <div class="sidebar-logo-icon material-symbols-outlined" aria-hidden="true">search</div>
       <div class="sidebar-logo-text">
         <strong>HanapMo</strong>
         <span>BalikKo</span>
@@ -36,31 +37,29 @@
         <li>
           <a href="{{ url_for('lost_items') }}"
              class="nav-item {% if active_page == 'lost' %}active{% endif %}">
-            <span class="nav-icon" aria-hidden="true">&#128148;</span>
+            <span class="nav-icon material-symbols-outlined" aria-hidden="true">heart_broken</span>
             Lost Items
           </a>
         </li>
         <li>
           <a href="{{ url_for('found_items') }}"
              class="nav-item {% if active_page == 'found' %}active{% endif %}">
-            <span class="nav-icon" aria-hidden="true">&#128197;</span>
+            <span class="nav-icon material-symbols-outlined" aria-hidden="true">calendar_month</span>
             Found Items
           </a>
         </li>
         <li>
           <a href="{{ url_for('report') }}"
              class="nav-item {% if active_page == 'reports' %}active{% endif %}">
-            <span class="nav-icon" aria-hidden="true">&#128196;</span>
+            <span class="nav-icon material-symbols-outlined" aria-hidden="true">description</span>
             My Reports
-            <span class="nav-badge" aria-label="2 active reports">2</span>
           </a>
         </li>
         <li>
           <a href="{{ url_for('messages') }}"
              class="nav-item {% if active_page == 'messages' %}active{% endif %}">
-            <span class="nav-icon" aria-hidden="true">&#128172;</span>
+            <span class="nav-icon material-symbols-outlined" aria-hidden="true">chat</span>
             Messages
-            <span class="nav-badge orange" aria-label="1 unread message">1</span>
           </a>
         </li>
         <li>
@@ -115,11 +114,10 @@
       <div class="topbar-right">
         {% block topbar_center %}{% endblock %}
 
-        <button class="icon-btn notif-btn" aria-label="View notifications (1 new)">
-          <span aria-hidden="true">&#128276;</span>
-          <span class="notif-dot" aria-hidden="true"></span>
+        <a class="icon-btn notif-btn" href="{{ url_for('settings') }}#notifications" aria-label="View notification settings">
+          <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
           <span class="notif-btn-label">Alerts</span>
-        </button>
+        </a>
 
         <div class="topbar-user" style="position:relative;">
           <div class="topbar-user-info">
@@ -181,6 +179,15 @@
     </header>
 
     <main class="page-body" id="main-content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-stack" role="status" aria-live="polite">
+          {% for category, message in messages %}
+          <div class="flash-message {{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      {% endwith %}
       {% block content %}{% endblock %}
     </main>
   </div>

@@ -21,6 +21,12 @@ python app.py
 
 Then open your browser at: **http://localhost:5000**
 
+## Supabase Setup
+
+The Flask server loads `.env` from this project or its parent workspace. Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and `FLASK_SECRET_KEY` there. The secret key is used only by the Flask server and must never be added to templates or browser JavaScript.
+
+Before submitting reports or changing profiles, apply [`supabase/migrations/20261012_hanapmo_schema.sql`](supabase/migrations/20261012_hanapmo_schema.sql) in the Supabase Dashboard SQL Editor. It creates the tables, enables row-level security, removes public table grants, and configures the private `item-photos` bucket. The server uses the secret key for its scoped database and Storage operations.
+
 ## Pages
 
 | URL              | Description              |

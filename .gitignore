@@ -12,3 +12,7 @@ wheels/
 # Environment / secrets — never commit these
 .env
 .env.*
+
+# Local user-generated prototype data
+instance/
+*.sqlite3

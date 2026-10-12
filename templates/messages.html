@@ -267,171 +267,223 @@
   <aside class="conv-panel" aria-label="Conversations">
     <div class="conv-panel-header">
       <h2>Inbox</h2>
-      <span style="background:var(--blue-500);color:#fff;font-size:10px;font-weight:700;padding:2px 8px;border-radius:var(--radius-full);">1 new</span>
+      <span class="text-muted">{{ conversations|length }} threads</span>
     </div>
 
     <div class="conv-search">
-      <input type="search" placeholder="&#128269;  Search messages…" aria-label="Search conversations" />
+      <input type="search" placeholder="Search messages…" aria-label="Search conversations" />
     </div>
 
     <ul class="conv-list" role="list">
-
-      <!-- Unread -->
-      <li class="conv-item unread active" role="listitem" tabindex="0" aria-current="true">
-        <div class="conv-avatar green" aria-hidden="true">EG</div>
+      {% for conversation in conversations %}
+      <li class="conv-item {% if selected_item and selected_item.id == conversation.item.id %}active{% endif %}" data-item-id="{{ conversation.item.id }}" role="listitem" tabindex="0">
+        <div class="conv-avatar" aria-hidden="true">{{ conversation.item.reporter[:2] }}</div>
         <div class="conv-body">
           <div class="conv-top">
-            <span class="conv-name">Elena G.</span>
-            <span class="conv-time">2h ago</span>
+            <span class="conv-name">{{ conversation.item.reporter }}</span>
+            <span class="conv-time">{{ conversation.time }}</span>
           </div>
-          <div class="conv-preview">Is this still available? I think it might be mine…</div>
-          <span class="conv-item-tag">&#128241; iPhone 13 Pro Max</span>
-        </div>
-        <div class="conv-unread-dot" aria-label="Unread"></div>
-      </li>
-
-      <li class="conv-item" role="listitem" tabindex="0">
-        <div class="conv-avatar amber" aria-hidden="true">MD</div>
-        <div class="conv-body">
-          <div class="conv-top">
-            <span class="conv-name">Mark D.</span>
-            <span class="conv-time">Yesterday</span>
-          </div>
-          <div class="conv-preview">Thanks for reaching out! Let me check the details.</div>
-          <span class="conv-item-tag">&#128220; Brown Wallet</span>
+          <div class="conv-preview">{{ conversation.preview }}</div>
+          <span class="conv-item-tag"><span class="material-symbols-outlined" aria-hidden="true">inventory_2</span> {{ conversation.item.name }}</span>
         </div>
       </li>
-
-      <li class="conv-item" role="listitem" tabindex="0">
-        <div class="conv-avatar purple" aria-hidden="true">AS</div>
-        <div class="conv-body">
-          <div class="conv-top">
-            <span class="conv-name">Angelica S.</span>
-            <span class="conv-time">May 26</span>
-          </div>
-          <div class="conv-preview">I found the backpack near the gate, please claim it soon.</div>
-          <span class="conv-item-tag">&#127890; Black Backpack</span>
-        </div>
-      </li>
-
-      <li class="conv-item" role="listitem" tabindex="0">
-        <div class="conv-avatar" aria-hidden="true">JT</div>
-        <div class="conv-body">
-          <div class="conv-top">
-            <span class="conv-name">James T.</span>
-            <span class="conv-time">May 25</span>
-          </div>
-          <div class="conv-preview">Could you describe the keyring in more detail?</div>
-          <span class="conv-item-tag">&#128273; Keyring</span>
-        </div>
-      </li>
-
-      <li class="conv-item" role="listitem" tabindex="0">
-        <div class="conv-avatar green" aria-hidden="true">RM</div>
-        <div class="conv-body">
-          <div class="conv-top">
-            <span class="conv-name">Rhea M.</span>
-            <span class="conv-time">May 24</span>
-          </div>
-          <div class="conv-preview">The AirPods are safe with me, come pick them up anytime.</div>
-          <span class="conv-item-tag">&#127911; AirPods (2nd Gen)</span>
-        </div>
-      </li>
-
+      {% else %}
+      <li class="text-muted" style="padding:var(--gap-lg);text-align:center;">No conversations yet.</li>
+      {% endfor %}
     </ul>
   </aside>
 
-  <!-- ── Right: chat window ── -->
-  <section class="chat-panel" aria-label="Chat with Elena G.">
+  {% if selected_item %}
+  <section class="chat-panel" aria-label="Chat with {{ selected_item.reporter }}">
 
     <!-- Header -->
     <div class="chat-header">
-      <div class="conv-avatar green" style="width:38px;height:38px;" aria-hidden="true">EG</div>
+      <div class="conv-avatar green" style="width:38px;height:38px;" aria-hidden="true">{{ selected_item.reporter[:2] }}</div>
       <div class="chat-header-info">
-        <div class="chat-header-name">Elena G.</div>
-        <div class="chat-header-sub">&#128205; SM City CDO &nbsp;·&nbsp; Community Member since 2024</div>
+        <div class="chat-header-name">{{ selected_item.reporter }}</div>
+        <div class="chat-header-sub"><span class="material-symbols-outlined" aria-hidden="true">location_on</span> {{ selected_item.location }} &nbsp;·&nbsp; Community Member</div>
       </div>
       <div class="chat-header-actions">
-        <button class="btn btn-secondary btn-sm" aria-label="View item details">
-          &#128269; View Item
-        </button>
-        <button class="btn btn-ghost btn-sm" aria-label="More options">&#8942;</button>
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('item_detail', item_id=selected_item.id) }}" aria-label="View item details">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span> View Item
+        </a>
       </div>
     </div>
 
     <!-- Messages -->
     <div class="chat-body" role="log" aria-label="Message history" aria-live="polite">
 
-      <div class="chat-date-divider">May 28, 2026</div>
-
-      <!-- Item reference card -->
       <div class="msg-row">
-        <div class="msg-avatar green" aria-hidden="true">EG</div>
+        <div class="msg-avatar green" aria-hidden="true">{{ selected_item.reporter[:2] }}</div>
         <div class="msg-bubble-wrap">
           <div class="msg-item-ref" role="note" aria-label="Item reference">
-            <span class="msg-item-ref-icon" aria-hidden="true">&#128241;</span>
+            <span class="msg-item-ref-icon material-symbols-outlined" aria-hidden="true">inventory_2</span>
             <div>
-              <div class="msg-item-ref-name">iPhone 13 Pro Max</div>
-              <div class="msg-item-ref-loc">&#128205; SM City CDO · Found</div>
+              <div class="msg-item-ref-name">{{ selected_item.name }}</div>
+              <div class="msg-item-ref-loc"><span class="material-symbols-outlined" aria-hidden="true">location_on</span> {{ selected_item.location }} · {{ selected_item.status|capitalize }}</div>
             </div>
           </div>
-          <div class="msg-bubble theirs">Hi! I saw your post about the iPhone 13 Pro Max. I think it might be mine — I lost it near the food court yesterday. Can we talk?</div>
-          <span class="msg-time">10:04 AM</span>
         </div>
       </div>
 
+      {% for message in chat_messages %}
       <div class="msg-row mine">
-        <div class="msg-avatar" style="background:var(--blue-100);color:var(--blue-600);" aria-hidden="true">MS</div>
+        <div class="msg-avatar" aria-hidden="true">{{ current_user.initials if current_user else '' }}</div>
         <div class="msg-bubble-wrap">
-          <div class="msg-bubble mine">Hi Elena! Yes, I still have it. Could you describe the case or any identifying features so we can verify?</div>
-          <span class="msg-time">10:12 AM</span>
+          {% if message.text %}<div class="msg-bubble mine">{{ message.text }}</div>{% endif %}
+          {% if message.attachment_url %}<a href="{{ message.attachment_url }}" target="_blank" rel="noopener">View attachment: {{ message.attachment }}</a>{% endif %}
+          <span class="msg-time">{{ message.time }}</span>
         </div>
       </div>
-
-      <div class="msg-row">
-        <div class="msg-avatar green" aria-hidden="true">EG</div>
-        <div class="msg-bubble-wrap">
-          <div class="msg-bubble theirs">It has a dark blue MagSafe case with a small white star sticker on the back. The screen protector is cracked on the upper left corner.</div>
-          <span class="msg-time">10:15 AM</span>
-        </div>
-      </div>
-
-      <div class="msg-row mine">
-        <div class="msg-avatar" style="background:var(--blue-100);color:var(--blue-600);" aria-hidden="true">MS</div>
-        <div class="msg-bubble-wrap">
-          <div class="msg-bubble mine">That matches exactly! When can you come to pick it up? I'm usually at SM City CDO in the afternoons.</div>
-          <span class="msg-time">10:18 AM</span>
-        </div>
-      </div>
-
-      <div class="chat-date-divider">Today</div>
-
-      <div class="msg-row">
-        <div class="msg-avatar green" aria-hidden="true">EG</div>
-        <div class="msg-bubble-wrap">
-          <div class="msg-bubble theirs">Is this still available? I think it might be mine — can we arrange a meetup today at around 3pm?</div>
-          <span class="msg-time">8:32 AM</span>
-        </div>
-      </div>
-
+      {% else %}
+      <p class="text-muted chat-empty" style="padding:var(--gap-lg) 0;">No messages in this conversation yet.</p>
+      {% endfor %}
     </div>
 
     <!-- Compose -->
     <div class="chat-compose">
-      <button class="btn btn-ghost btn-sm btn-icon" aria-label="Attach file" style="flex-shrink:0;">&#128206;</button>
+      <input type="file" id="chat-attachment" class="sr-only" accept="image/jpeg,image/png" />
+      <button class="btn btn-ghost btn-sm btn-icon material-symbols-outlined" type="button" aria-label="Attach file" style="flex-shrink:0;" onclick="document.getElementById('chat-attachment').click()">attach_file</button>
       <textarea
         class="compose-input"
         rows="1"
         placeholder="Type a message…"
         aria-label="Type a message"
       ></textarea>
-      <button class="btn btn-primary btn-sm" style="flex-shrink:0;" aria-label="Send message">
+      <button class="btn btn-primary btn-sm" type="button" id="send-message-btn" onclick="sendMessage()" style="flex-shrink:0;" aria-label="Send message">
         &#10148; Send
       </button>
     </div>
 
   </section>
+  {% else %}
+  <section class="chat-panel" aria-label="No conversation selected" style="display:flex;align-items:center;justify-content:center;text-align:center;padding:var(--gap-xl);">
+    <div>
+      <span class="material-symbols-outlined" aria-hidden="true" style="font-size:36px;color:var(--slate-400);">chat</span>
+      <p class="text-muted">No conversations yet. Open a report to contact its owner.</p>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('search') }}">Browse reports</a>
+    </div>
+  </section>
+  {% endif %}
 
 </div>
 
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  var selectedItemId = {{ selected_item.id if selected_item else 'null' }};
+
+  function appendSentMessage(message) {
+    var row = document.createElement('div');
+    row.className = 'msg-row mine';
+    var wrap = document.createElement('div');
+    wrap.className = 'msg-bubble-wrap';
+    var bubble = document.createElement('div');
+    bubble.className = 'msg-bubble mine';
+    bubble.textContent = message.text || (message.attachment ? 'File attached: ' + message.attachment : '');
+    wrap.appendChild(bubble);
+    if (message.attachment && message.attachment_url) {
+      var attachmentLink = document.createElement('a');
+      attachmentLink.href = message.attachment_url;
+      attachmentLink.target = '_blank';
+      attachmentLink.rel = 'noopener';
+      attachmentLink.textContent = 'View attachment: ' + message.attachment;
+      wrap.appendChild(attachmentLink);
+    }
+    if (message.text && message.attachment) {
+      var fileNote = document.createElement('span');
+      fileNote.className = 'msg-time';
+      fileNote.textContent = 'Attachment selected: ' + message.attachment;
+      wrap.appendChild(fileNote);
+    }
+    row.appendChild(wrap);
+    document.querySelector('.chat-body').appendChild(row);
+    document.querySelector('.chat-body').scrollTop = document.querySelector('.chat-body').scrollHeight;
+  }
+
+  (function setupInbox() {
+    var searchInput = document.querySelector('.conv-search input');
+    var conversations = Array.from(document.querySelectorAll('.conv-item'));
+    var composeInput = document.querySelector('.compose-input');
+    var attachmentInput = document.getElementById('chat-attachment');
+
+    function selectConversation(item) {
+      window.location.href = '/messages?item_id=' + item.dataset.itemId;
+    }
+
+    conversations.forEach(function (item) {
+      item.addEventListener('click', function () { selectConversation(item); });
+      item.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          selectConversation(item);
+        }
+      });
+    });
+
+    searchInput.addEventListener('input', function () {
+      var query = searchInput.value.trim().toLowerCase();
+      conversations.forEach(function (item) {
+        item.hidden = !item.textContent.toLowerCase().includes(query);
+        item.style.display = item.hidden ? 'none' : '';
+      });
+    });
+
+    if (attachmentInput) {
+      attachmentInput.addEventListener('change', function () {
+        if (attachmentInput.files.length) showToast('Selected ' + attachmentInput.files[0].name + ' for the next message.', 'info');
+      });
+    }
+
+    if (composeInput) {
+      composeInput.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter' && !event.shiftKey) {
+          event.preventDefault();
+          sendMessage();
+        }
+      });
+    }
+  })();
+
+  function sendMessage() {
+    if (selectedItemId === null) return;
+    var input = document.querySelector('.compose-input');
+    var attachment = document.getElementById('chat-attachment');
+    var text = input.value.trim();
+    var file = attachment.files.length ? attachment.files[0] : null;
+    if (!text && !file) {
+      showToast('Enter a message or attach a file first.', 'error');
+      input.focus();
+      return;
+    }
+
+    var sendButton = document.getElementById('send-message-btn');
+    sendButton.disabled = true;
+    var formData = new FormData();
+    formData.append('item_id', String(selectedItemId));
+    formData.append('message', text);
+    if (file) formData.append('attachment', file);
+    fetch('/messages', {
+      method: 'POST',
+      body: formData
+    }).then(function (response) {
+      return response.json().then(function (data) {
+        if (!response.ok) throw new Error(data.error || 'Could not send message.');
+        return data;
+      });
+    }).then(function (data) {
+      appendSentMessage(data.message);
+      var emptyMessage = document.querySelector('.chat-empty');
+      if (emptyMessage) emptyMessage.remove();
+      input.value = '';
+      attachment.value = '';
+    }).catch(function (error) {
+      showToast(error.message, 'error');
+    }).finally(function () {
+      sendButton.disabled = false;
+    });
+  }
+
+</script>
 {% endblock %}

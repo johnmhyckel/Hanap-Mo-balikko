@@ -2,6 +2,22 @@
    HanapMo, BalikKo — Design System
    ============================================================ */
 
+.material-symbols-outlined {
+  display: inline-block;
+  font-family: 'Material Symbols Outlined';
+  font-size: 1.15em;
+  font-style: normal;
+  font-weight: normal;
+  line-height: 1;
+  white-space: nowrap;
+  direction: ltr;
+  -webkit-font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'liga';
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+  vertical-align: middle;
+}
+
 /* --- Variables --- */
 :root {
   /* Brand palette — no pure black, white, or saturated primaries */
@@ -93,6 +109,46 @@
   --topbar-h:  60px;
 }
 
+:root[data-theme="dark"] {
+  --blue-50:  #172640;
+  --blue-100: #203553;
+  --blue-400: #83aaf5;
+  --blue-500: #6c98f2;
+  --blue-600: #8eb1f8;
+  --blue-700: #b1c9fb;
+  --slate-50:  #101720;
+  --slate-100: #18222e;
+  --slate-200: #2a3848;
+  --slate-300: #415266;
+  --slate-400: #9aaaba;
+  --slate-500: #adbdcc;
+  --slate-600: #c2ced9;
+  --slate-700: #d5dee7;
+  --slate-800: #e4ebf2;
+  --slate-900: #f4f7fa;
+  --color-bg: #101720;
+  --color-surface: #192431;
+  --color-border: #2a3848;
+  --color-text: #e4ebf2;
+  --color-muted: #adbdcc;
+}
+
+html[data-compact="true"] {
+  --gap-md: 12px;
+  --gap-lg: 18px;
+  --gap-xl: 24px;
+  --gap-2xl: 36px;
+}
+
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+}
+
 /* ── Reset ──────────────────────────────────────────────── */
 *, *::before, *::after {
   box-sizing: border-box;
@@ -112,6 +168,11 @@ body {
   color: var(--color-text);
   line-height: 1.6;
 }
+
+.flash-stack { display: grid; gap: var(--gap-sm); margin-bottom: var(--gap-md); }
+.flash-message { padding: 10px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); font-size: var(--text-sm); }
+.flash-message.success { background: var(--green-50); color: var(--green-600); }
+.flash-message.error { background: var(--red-50); color: var(--red-500); }
 
 a  { text-decoration: none; color: inherit; }
 ul, ol { list-style: none; }
