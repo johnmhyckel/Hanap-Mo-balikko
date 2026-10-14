@@ -7,7 +7,27 @@ from supabase_client import supabase, supabase_data, AuthError, SupabaseError
 app = Flask(__name__)
 app.secret_key = os.getenv("FLASK_SECRET_KEY") or os.urandom(32)
 app.config["MAX_CONTENT_LENGTH"] = 55 * 1024 * 1024
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.getenv("FLASK_ENV") == "production",
+)
 REPORT_ITEM_ID_OFFSET = 1_000_000
+
+
+def password_problem(password):
+    """Return a message if the password is too weak, otherwise None.
+
+    Passwords are NEVER stored, logged, or flashed by this app. They are sent
+    over HTTPS straight to Supabase Auth, which hashes them with bcrypt.
+    """
+    if len(password) < 8:
+        return "Password must be at least 8 characters."
+    if len(password) > 72:
+        return "Password must be 72 characters or fewer."
+    if not any(c.isalpha() for c in password) or not any(c.isdigit() for c in password):
+        return "Password must include at least one letter and one number."
+    return None
 
 
 def get_client_id():
@@ -138,7 +158,7 @@ def parse_item_date(value):
 def register():
     if request.method == "POST":
         full_name        = request.form.get("full_name", "").strip()
-        email            = request.form.get("email", "").strip()
+        email            = request.form.get("email", "").strip().lower()
         password         = request.form.get("password", "")
         confirm_password = request.form.get("confirm_password", "")
 
@@ -148,8 +168,9 @@ def register():
         if password != confirm_password:
             flash("Passwords do not match.", "error")
             return redirect(url_for("register"))
-        if len(password) < 8:
-            flash("Password must be at least 8 characters.", "error")
+        problem = password_problem(password)
+        if problem:
+            flash(problem, "error")
             return redirect(url_for("register"))
 
         try:
@@ -160,8 +181,8 @@ def register():
             flash(e.message, "error")
             return redirect(url_for("register"))
         except Exception as e:
-            print(f"[REGISTER ERROR] {type(e).__name__}: {e}")
-            flash(f"Debug — {type(e).__name__}: {str(e)[:300]}", "error")
+            print(f"[REGISTER ERROR] {type(e).__name__}")
+            flash("Could not create your account. Please try again.", "error")
             return redirect(url_for("register"))
 
     return render_template("register.html")
@@ -170,7 +191,7 @@ def register():
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        email    = request.form.get("email", "").strip()
+        email    = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
 
         try:
@@ -190,8 +211,8 @@ def login():
             flash(e.message, "error")
             return redirect(url_for("login"))
         except Exception as e:
-            print(f"[LOGIN ERROR] {type(e).__name__}: {e}")
-            flash(f"Debug — {type(e).__name__}: {str(e)[:300]}", "error")
+            print(f"[LOGIN ERROR] {type(e).__name__}")
+            flash("Could not sign in. Please try again.", "error")
             return redirect(url_for("login"))
 
     return render_template("login-page.html")
@@ -217,7 +238,7 @@ def forgot_password():
         try:
             supabase.reset_password_for_email(email=email, redirect_to=redirect_url)
         except Exception as e:
-            print(f"[FORGOT-PW ERROR] {type(e).__name__}: {e}")
+            print(f"[FORGOT-PW ERROR] {type(e).__name__}")
 
         # Always show success — never reveal whether an email exists
         flash("If an account exists with this email, a password reset link has been sent.", "success")
@@ -239,8 +260,9 @@ def reset_password():
         password         = request.form.get("password", "")
         confirm_password = request.form.get("confirm_password", "")
 
-        if len(password) < 8:
-            flash("Password must be at least 8 characters.", "error")
+        problem = password_problem(password)
+        if problem:
+            flash(problem, "error")
             return render_template("reset-password.html", token=access_token, token_valid=True)
 
         if password != confirm_password:
@@ -257,7 +279,7 @@ def reset_password():
             return render_template("reset-password.html", token=access_token, token_valid=True)
 
         except Exception as e:
-            print(f"[RESET-PW ERROR] {type(e).__name__}: {e}")
+            print(f"[RESET-PW ERROR] {type(e).__name__}")
             flash("Could not reset password. The link may have expired.", "error")
             return render_template("reset-password.html", token=access_token, token_valid=True)
 
@@ -691,4 +713,4 @@ if __name__ == "__main__":
     else:
         print("  ✓  Supabase URL loaded — good to go.")
     print(f"{'='*55}\n")
-    app.run(debug=True, port=5000)
+    app.run(debug=os.getenv("FLASK_DEBUG") == "1", port=5000)
