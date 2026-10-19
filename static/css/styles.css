@@ -611,6 +611,12 @@ input, select, textarea { font-family: inherit; }
   position:        relative;
 }
 .icon-btn:hover { background: var(--slate-200); color: var(--slate-700); }
+.icon-btn.notif-btn {
+  width: auto;
+  height: auto;
+  justify-content: flex-start;
+  color: var(--slate-600);
+}
 .icon-btn .notif-dot {
   position:      absolute;
   top: 6px; right: 7px;

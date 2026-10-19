@@ -11,13 +11,13 @@
    Usage: revealAfterSkeleton(skeletonId, realId, delay?, cb?)
 ---------------------------------------------------------- */
 function revealAfterSkeleton(skeletonId, realId, delay, callback) {
-  var ms       = (typeof delay === 'number') ? delay : 1100;
+  var ms       = (typeof delay === 'number') ? delay : 100;
   var skeleton = document.getElementById(skeletonId);
   var real     = document.getElementById(realId);
   if (!skeleton || !real) return;
 
   setTimeout(function () {
-    skeleton.style.transition = 'opacity .35s';
+    skeleton.style.transition = 'opacity .15s';
     skeleton.style.opacity    = '0';
 
     setTimeout(function () {
@@ -26,7 +26,7 @@ function revealAfterSkeleton(skeletonId, realId, delay, callback) {
 
       real.removeAttribute('hidden');
       real.style.opacity    = '0';
-      real.style.transition = 'opacity .35s';
+      real.style.transition = 'opacity .10s';
 
       requestAnimationFrame(function () {
         requestAnimationFrame(function () {
@@ -35,7 +35,7 @@ function revealAfterSkeleton(skeletonId, realId, delay, callback) {
       });
 
       if (typeof callback === 'function') callback();
-    }, 370);
+    }, 100);
   }, ms);
 }
 
