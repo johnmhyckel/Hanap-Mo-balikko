@@ -16,3 +16,5 @@ wheels/
 # Local user-generated prototype data
 instance/
 *.sqlite3
+static/uploads/*
+!static/uploads/.gitkeep

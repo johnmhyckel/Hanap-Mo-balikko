@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>HanapMo Admin</title>
+
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background: #f1f5f9;
+        color: #1e293b;
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: 230px minmax(0, 1fr);
+        min-height: 100vh;
+      }
+
+      aside {
+        background: #172554;
+        color: white;
+        padding: 30px 20px;
+      }
+
+      aside h1 {
+        margin: 0;
+      }
+
+      aside p {
+        color: #cbd5e1;
+        margin-bottom: 32px;
+      }
+
+      aside a {
+        display: block;
+        padding: 12px;
+        margin-bottom: 10px;
+        color: white;
+        text-decoration: none;
+        border-radius: 8px;
+      }
+
+      aside a:hover,
+      aside .active {
+        background: #1e40af;
+      }
+
+      main {
+        min-width: 0;
+        padding: 32px;
+      }
+
+      header {
+        margin-bottom: 28px;
+      }
+
+      header h2 {
+        margin-bottom: 8px;
+      }
+
+      header p {
+        color: #64748b;
+      }
+
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 16px;
+        margin-bottom: 28px;
+      }
+
+      .card,
+      .panel {
+        background: white;
+        padding: 22px;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+      }
+
+      .card p {
+        margin: 0 0 12px;
+        color: #64748b;
+      }
+
+      .card strong {
+        font-size: 32px;
+        color: #1e40af;
+      }
+
+      .table-wrapper {
+        overflow-x: auto;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+
+      th,
+      td {
+        padding: 14px;
+        text-align: left;
+        border-bottom: 1px solid #e2e8f0;
+      }
+
+      th {
+        background: #f8fafc;
+      }
+
+      .status {
+        text-transform: capitalize;
+      }
+
+      @media (max-width: 700px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+
+        main {
+          padding: 20px;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="layout">
+      <aside>
+        <h1>HanapMo</h1>
+        <p>Admin Panel</p>
+
+        <nav aria-label="Admin navigation">
+          <a class="active" href="{{ url_for('admin.dashboard') }}">
+            Dashboard
+          </a>
+
+          <a href="{{ url_for('dashboard') }}"> Back to website </a>
+        </nav>
+      </aside>
+
+      <main>
+        <header>
+          <h2>Admin Dashboard</h2>
+          <p>Welcome, {{ admin_user.full_name }}.</p>
+        </header>
+
+        <section class="cards" aria-label="Website statistics">
+          <article class="card">
+            <p>Users</p>
+            <strong>{{ stats.total_users }}</strong>
+          </article>
+
+          <article class="card">
+            <p>Reports</p>
+            <strong>{{ stats.total_reports }}</strong>
+          </article>
+
+          <article class="card">
+            <p>Claims</p>
+            <strong>{{ stats.total_claims }}</strong>
+          </article>
+
+          <article class="card">
+            <p>Concerns</p>
+            <strong>{{ stats.total_concerns }}</strong>
+          </article>
+        </section>
+
+        <section class="panel">
+          <h3>Latest Reports</h3>
+
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Item</th>
+                  <th>Category</th>
+                  <th>Status</th>
+                  <th>Reporter</th>
+                  <th>Created</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {% for report in reports %}
+                <tr>
+                  <td>{{ report.id }}</td>
+                  <td>{{ report.name }}</td>
+                  <td>{{ report.category }}</td>
+                  <td class="status">{{ report.status }}</td>
+                  <td>{{ report.reporter }}</td>
+                  <td>{{ report.created_at }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                  <td colspan="6">No reports yet.</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

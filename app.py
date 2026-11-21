@@ -1,10 +1,18 @@
+import json
 import os
+import secrets
 import uuid
 from datetime import datetime, timedelta
+from pathlib import Path
+
 from flask import Flask, jsonify, render_template, request, abort, redirect, url_for, flash, session
-from supabase_client import supabase, supabase_data, AuthError, SupabaseError
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from db import AuthError, DbError, execute, init_schema, query, query_one
+from admin import admin_bp
 
 app = Flask(__name__)
+app.register_blueprint(admin_bp)
 app.secret_key = os.getenv("FLASK_SECRET_KEY") or os.urandom(32)
 app.config["MAX_CONTENT_LENGTH"] = 55 * 1024 * 1024
 app.config.update(
@@ -13,13 +21,24 @@ app.config.update(
     SESSION_COOKIE_SECURE=os.getenv("FLASK_ENV") == "production",
 )
 REPORT_ITEM_ID_OFFSET = 1_000_000
+UPLOAD_ROOT = Path(app.static_folder) / "uploads"
+_schema_ready = False
+
+
+@app.before_request
+def ensure_schema():
+    global _schema_ready
+    if _schema_ready or request.endpoint == "static":
+        return
+    init_schema()
+    _schema_ready = True
 
 
 def password_problem(password):
     """Return a message if the password is too weak, otherwise None.
 
-    Passwords are NEVER stored, logged, or flashed by this app. They are sent
-    over HTTPS straight to Supabase Auth, which hashes them with bcrypt.
+    Passwords are hashed with Werkzeug (pbkdf2:sha256) before they are stored
+    in the local MySQL users table. They are never logged or flashed.
     """
     if len(password) < 8:
         return "Password must be at least 8 characters."
@@ -28,6 +47,54 @@ def password_problem(password):
     if not any(c.isalpha() for c in password) or not any(c.isdigit() for c in password):
         return "Password must include at least one letter and one number."
     return None
+
+
+def as_text(value):
+    if value is None:
+        return ""
+    if hasattr(value, "isoformat"):
+        return value.isoformat(sep=" ", timespec="seconds") if hasattr(value, "hour") else value.isoformat()
+    return str(value)
+
+
+def parse_photo_paths(value):
+    if not value:
+        return []
+    if isinstance(value, list):
+        return value
+    if isinstance(value, bytes):
+        value = value.decode("utf-8")
+    if isinstance(value, str):
+        try:
+            parsed = json.loads(value)
+        except json.JSONDecodeError:
+            return []
+        return parsed if isinstance(parsed, list) else []
+    return []
+
+
+def photo_url(object_path):
+    if not object_path:
+        return ""
+    return url_for("static", filename=f"uploads/{object_path}")
+
+
+def save_upload(object_path, content):
+    destination = UPLOAD_ROOT / object_path
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_bytes(content)
+
+
+def remove_uploads(paths):
+    for object_path in paths:
+        if not object_path:
+            continue
+        destination = (UPLOAD_ROOT / object_path).resolve()
+        try:
+            destination.relative_to(UPLOAD_ROOT.resolve())
+        except ValueError:
+            continue
+        destination.unlink(missing_ok=True)
 
 
 def get_client_id():
@@ -42,75 +109,69 @@ def get_client_id():
 
 def get_client_profile(client_id=None):
     try:
-        rows = supabase_data.select("profiles", {
-            "select": "name,email,username,phone,bio,photo_path",
-            "client_id": f"eq.{client_id or get_client_id()}",
-            "limit": "1",
-        })
-    except SupabaseError:
+        row = query_one(
+            "SELECT name, email, username, phone, bio, photo_path FROM profiles WHERE client_id = %s LIMIT 1",
+            (client_id or get_client_id(),),
+        )
+    except DbError:
         return {}
-    if not rows:
+    if not row:
         return {}
-    profile = rows[0]
-    profile["photo_url"] = ""
-    if profile.get("photo_path"):
-        try:
-            profile["photo_url"] = supabase_data.create_signed_url("item-photos", profile["photo_path"])
-        except SupabaseError:
-            pass
+    profile = dict(row)
+    profile["photo_url"] = photo_url(profile.get("photo_path"))
     return profile
 
 
 def report_for_template(row):
-    photo_paths = row.get("photo_paths") or []
-    photo_url = ""
-    if photo_paths:
-        try:
-            photo_url = supabase_data.create_signed_url("item-photos", photo_paths[0])
-        except SupabaseError:
-            pass
+    photo_paths = parse_photo_paths(row.get("photo_paths"))
     return {
         "id": REPORT_ITEM_ID_OFFSET + int(row["id"]),
         "name": row["name"],
         "category": row["category"],
-        "date": row["item_date"],
+        "date": as_text(row["item_date"]),
         "location": row["location"],
         "status": row["status"],
         "reporter": row["reporter"],
         "ago": "Recently",
-        "img": photo_url,
+        "img": photo_url(photo_paths[0]) if photo_paths else "",
         "photo_paths": photo_paths,
         "match": False,
-        "description": row.get("description", ""),
+        "description": row.get("description") or "",
     }
 
 
 def get_client_reports(client_id=None):
     try:
-        rows = supabase_data.select("reports", {
-            "select": "id,name,category,item_date,location,status,reporter,description,photo_paths",
-            "client_id": f"eq.{client_id or get_client_id()}",
-            "order": "id.desc",
-            "limit": "20",
-        })
-    except SupabaseError:
+        rows = query(
+            """
+            SELECT id, name, category, item_date, location, status, reporter, description, photo_paths
+            FROM reports
+            WHERE client_id = %s
+            ORDER BY id DESC
+            LIMIT 20
+            """,
+            (client_id or get_client_id(),),
+        )
+    except DbError:
         return []
     return [report_for_template(row) for row in rows]
 
 
 def get_public_reports():
     try:
-        rows = supabase_data.select("reports", {
-            "select": "id,name,category,item_date,location,status,reporter,description,photo_paths",
-            "order": "created_at.desc",
-            "limit": "100",
-        })
-    except SupabaseError:
+        rows = query(
+            """
+            SELECT id, name, category, item_date, location, status, reporter, description, photo_paths
+            FROM reports
+            ORDER BY created_at DESC
+            LIMIT 100
+            """
+        )
+    except DbError:
         return []
     return [report_for_template(row) for row in rows]
 
 
-# ── Context processor — injects current_user into every template ─────────────
 @app.context_processor
 def inject_user():
     user = session.get("user")
@@ -123,43 +184,95 @@ def inject_user():
     return {"current_user": user}
 
 
-# ── Helper ────────────────────────────────────────────────────────────────────
 def get_item_by_id(item_id):
     if item_id < REPORT_ITEM_ID_OFFSET:
         return None
     report_id = item_id - REPORT_ITEM_ID_OFFSET
     try:
-        rows = supabase_data.select("reports", {
-            "select": "id,name,category,item_date,location,status,reporter,description,photo_paths,reward",
-            "id": f"eq.{report_id}",
-            "limit": "1",
-        })
-    except SupabaseError:
+        row = query_one(
+            """
+            SELECT id, name, category, item_date, location, status, reporter, description, photo_paths, reward
+            FROM reports
+            WHERE id = %s
+            LIMIT 1
+            """,
+            (report_id,),
+        )
+    except DbError:
         return None
-    if not rows:
+    if not row:
         return None
-    item = report_for_template(rows[0])
-    item["reward"] = rows[0].get("reward", "")
+    item = report_for_template(row)
+    item["reward"] = row.get("reward") or ""
     return item
 
 
 def parse_item_date(value):
+    if hasattr(value, "year") and not hasattr(value, "hour"):
+        return value
+    text = as_text(value)
     for date_format in ("%B %d, %Y", "%Y-%m-%d"):
         try:
-            return datetime.strptime(value, date_format).date()
+            return datetime.strptime(text, date_format).date()
         except ValueError:
             continue
     return None
 
 
-# ── Auth routes ───────────────────────────────────────────────────────────────
+def sign_up(email, password, full_name):
+    user_id = str(uuid.uuid4())
+    execute(
+        "INSERT INTO users (id, email, password_hash, full_name) VALUES (%s, %s, %s, %s)",
+        (user_id, email, generate_password_hash(password), full_name),
+    )
+
+
+def sign_in(email, password):
+    user = query_one("SELECT id, email, password_hash, full_name FROM users WHERE email = %s LIMIT 1", (email,))
+    if not user or not check_password_hash(user["password_hash"], password):
+        raise AuthError("Invalid email or password.")
+    return user
+
+
+def create_reset_token(email):
+    user = query_one("SELECT id FROM users WHERE email = %s LIMIT 1", (email,))
+    if not user:
+        return None
+    token = secrets.token_hex(32)
+    execute("DELETE FROM password_resets WHERE user_id = %s", (user["id"],))
+    execute(
+        "INSERT INTO password_resets (token, user_id, expires_at) VALUES (%s, %s, %s)",
+        (token, user["id"], datetime.now() + timedelta(hours=1)),
+    )
+    return token
+
+
+def update_password(token, password):
+    row = query_one(
+        "SELECT user_id, expires_at FROM password_resets WHERE token = %s LIMIT 1",
+        (token,),
+    )
+    if not row:
+        raise AuthError("This reset link has expired. Please request a new one.")
+    expires_at = row["expires_at"]
+    if hasattr(expires_at, "tzinfo"):
+        expires_at = expires_at.replace(tzinfo=None)
+    if expires_at < datetime.now():
+        execute("DELETE FROM password_resets WHERE token = %s", (token,))
+        raise AuthError("This reset link has expired. Please request a new one.")
+    execute(
+        "UPDATE users SET password_hash = %s WHERE id = %s",
+        (generate_password_hash(password), row["user_id"]),
+    )
+    execute("DELETE FROM password_resets WHERE token = %s", (token,))
+
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
-        full_name        = request.form.get("full_name", "").strip()
-        email            = request.form.get("email", "").strip().lower()
-        password         = request.form.get("password", "")
+        full_name = request.form.get("full_name", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
         confirm_password = request.form.get("confirm_password", "")
 
         if not full_name or not email or not password:
@@ -174,14 +287,14 @@ def register():
             return redirect(url_for("register"))
 
         try:
-            supabase.sign_up(email=email, password=password, full_name=full_name)
+            sign_up(email=email, password=password, full_name=full_name)
             flash("Account created successfully! Please sign in.", "success")
             return redirect(url_for("login"))
-        except AuthError as e:
-            flash(e.message, "error")
+        except AuthError as error:
+            flash(error.message, "error")
             return redirect(url_for("register"))
-        except Exception as e:
-            print(f"[REGISTER ERROR] {type(e).__name__}")
+        except Exception as error:
+            print(f"[REGISTER ERROR] {type(error).__name__}")
             flash("Could not create your account. Please try again.", "error")
             return redirect(url_for("register"))
 
@@ -191,27 +304,26 @@ def register():
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        email    = request.form.get("email", "").strip().lower()
+        email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
 
         try:
-            data     = supabase.sign_in(email=email, password=password)
-            name     = (data.get("user", {}).get("user_metadata") or {}).get("full_name") or email.split("@")[0]
-            initials = "".join(p[0].upper() for p in name.split()[:2])
-
+            user = sign_in(email=email, password=password)
+            name = user["full_name"] or email.split("@")[0]
+            initials = "".join(part[0].upper() for part in name.split()[:2])
             session["user"] = {
-                "id":           data["user"]["id"],
-                "email":        data["user"]["email"],
-                "name":         name,
-                "role":         "Community Member",
-                "initials":     initials,
+                "id": user["id"],
+                "email": user["email"],
+                "name": name,
+                "role": "Community Member",
+                "initials": initials,
             }
             return redirect(url_for("dashboard"))
-        except AuthError as e:
-            flash(e.message, "error")
+        except AuthError as error:
+            flash(error.message, "error")
             return redirect(url_for("login"))
-        except Exception as e:
-            print(f"[LOGIN ERROR] {type(e).__name__}")
+        except Exception as error:
+            print(f"[LOGIN ERROR] {type(error).__name__}")
             flash("Could not sign in. Please try again.", "error")
             return redirect(url_for("login"))
 
@@ -230,18 +342,21 @@ def logout():
 @app.route("/forgot-password", methods=["GET", "POST"])
 def forgot_password():
     reset_sent = False
+    reset_link = ""
 
     if request.method == "POST":
-        email        = request.form.get("email", "").strip().lower()
-        redirect_url = url_for("reset_password", _external=True)
-
+        email = request.form.get("email", "").strip().lower()
         try:
-            supabase.reset_password_for_email(email=email, redirect_to=redirect_url)
-        except Exception as e:
-            print(f"[FORGOT-PW ERROR] {type(e).__name__}")
+            token = create_reset_token(email)
+            if token:
+                reset_link = url_for("reset_password", token=token, _external=True)
+                print(f"[PASSWORD RESET] {reset_link}")
+        except Exception as error:
+            print(f"[FORGOT-PW ERROR] {type(error).__name__}")
 
-        # Always show success — never reveal whether an email exists
-        flash("If an account exists with this email, a password reset link has been sent.", "success")
+        flash("If an account exists with this email, a password reset link has been created.", "success")
+        if reset_link:
+            flash(f"Local reset link (XAMPP has no email server): {reset_link}", "success")
         reset_sent = True
 
     return render_template("forgot-password.html", reset_sent=reset_sent)
@@ -249,15 +364,15 @@ def forgot_password():
 
 @app.route("/reset-password", methods=["GET", "POST"])
 def reset_password():
-    access_token = request.args.get("access_token") or request.form.get("access_token", "")
-    token_valid  = bool(access_token)
+    access_token = request.args.get("token") or request.args.get("access_token") or request.form.get("access_token", "")
+    token_valid = bool(access_token)
 
     if request.method == "POST":
         if not token_valid:
             flash("This reset link has expired. Please request a new one.", "error")
             return redirect(url_for("forgot_password"))
 
-        password         = request.form.get("password", "")
+        password = request.form.get("password", "")
         confirm_password = request.form.get("confirm_password", "")
 
         problem = password_problem(password)
@@ -270,23 +385,19 @@ def reset_password():
             return render_template("reset-password.html", token=access_token, token_valid=True)
 
         try:
-            supabase.update_user(access_token=access_token, password=password)
+            update_password(access_token, password)
             flash("Password reset successfully. Please sign in.", "success")
             return redirect(url_for("login"))
-
-        except AuthError as e:
-            flash(e.message, "error")
+        except AuthError as error:
+            flash(error.message, "error")
             return render_template("reset-password.html", token=access_token, token_valid=True)
-
-        except Exception as e:
-            print(f"[RESET-PW ERROR] {type(e).__name__}")
+        except Exception as error:
+            print(f"[RESET-PW ERROR] {type(error).__name__}")
             flash("Could not reset password. The link may have expired.", "error")
             return render_template("reset-password.html", token=access_token, token_valid=True)
 
     return render_template("reset-password.html", token=access_token, token_valid=token_valid)
 
-
-# ── App routes ────────────────────────────────────────────────────────────────
 
 @app.route("/")
 def landing():
@@ -348,39 +459,48 @@ def report():
             datetime.strptime(date, "%Y-%m-%d")
             for photo in photos:
                 if photo.mimetype not in ("image/jpeg", "image/png"):
-                    raise SupabaseError("Only JPEG and PNG photos are allowed.")
+                    raise DbError("Only JPEG and PNG photos are allowed.")
                 content = photo.read()
                 if len(content) > 10 * 1024 * 1024:
-                    raise SupabaseError("Each photo must be no larger than 10 MB.")
+                    raise DbError("Each photo must be no larger than 10 MB.")
                 extension = "jpg" if photo.mimetype == "image/jpeg" else "png"
                 object_path = f"{client_id}/{uuid.uuid4().hex}.{extension}"
-                supabase_data.upload("item-photos", object_path, content, photo.mimetype)
+                save_upload(object_path, content)
                 uploaded_paths.append(object_path)
 
-            supabase_data.insert("reports", {
-                "client_id": client_id,
-                "name": item_name,
-                "category": category,
-                "item_date": date,
-                "lost_time": request.form.get("time_lost", "").strip() or None,
-                "location": location,
-                "status": report_type,
-                "reporter": reporter,
-                "description": request.form.get("description", "").strip(),
-                "contact_method": request.form.get("contact_method", "in_app"),
-                "reward": request.form.get("reward", "").strip(),
-                "photo_paths": uploaded_paths,
-            })
+            lost_time = request.form.get("time_lost", "").strip() or None
+            execute(
+                """
+                INSERT INTO reports (
+                    client_id, name, category, item_date, lost_time, location, status,
+                    reporter, description, contact_method, reward, photo_paths
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    client_id,
+                    item_name,
+                    category,
+                    date,
+                    lost_time,
+                    location,
+                    report_type,
+                    reporter,
+                    request.form.get("description", "").strip(),
+                    request.form.get("contact_method", "in_app"),
+                    request.form.get("reward", "").strip(),
+                    json.dumps(uploaded_paths),
+                ),
+            )
         except ValueError:
-            supabase_data.remove("item-photos", uploaded_paths)
+            remove_uploads(uploaded_paths)
             flash("Enter a valid report date.", "error")
             return redirect(url_for("report", type=report_type))
-        except SupabaseError as error:
-            supabase_data.remove("item-photos", uploaded_paths)
+        except DbError as error:
+            remove_uploads(uploaded_paths)
             flash(error.message, "error")
             return redirect(url_for("report", type=report_type))
 
-        flash("Report and photos saved to Supabase." if uploaded_paths else "Report saved to Supabase.", "success")
+        flash("Report and photos saved." if uploaded_paths else "Report saved.", "success")
         return redirect(url_for("dashboard"))
 
     return render_template("report.html", report_type=report_type)
@@ -388,24 +508,24 @@ def report():
 
 @app.route("/search")
 def search():
-    query         = request.args.get("q", "")
+    query_text = request.args.get("q", "")
     status_filter = request.args.get("status", "")
     category_aliases = {"wallets": "wallet"}
-    categories    = [category_aliases.get(value.strip().lower(), value.strip().lower()) for value in request.args.get("category", "").split(",") if value.strip()]
-    location      = request.args.get("location", "").strip().lower()
-    days          = request.args.get("days", type=int)
-    date_from     = request.args.get("date_from", "")
-    date_to       = request.args.get("date_to", "")
-    items         = get_public_reports()
-    if query:
-        q     = query.lower()
-        items = [i for i in items if q in i["name"].lower() or q in i["category"].lower() or q in i["location"].lower()]
+    categories = [category_aliases.get(value.strip().lower(), value.strip().lower()) for value in request.args.get("category", "").split(",") if value.strip()]
+    location = request.args.get("location", "").strip().lower()
+    days = request.args.get("days", type=int)
+    date_from = request.args.get("date_from", "")
+    date_to = request.args.get("date_to", "")
+    items = get_public_reports()
+    if query_text:
+        needle = query_text.lower()
+        items = [item for item in items if needle in item["name"].lower() or needle in item["category"].lower() or needle in item["location"].lower()]
     if status_filter:
-        items = [i for i in items if i["status"] == status_filter.lower()]
+        items = [item for item in items if item["status"] == status_filter.lower()]
     if categories:
-        items = [i for i in items if i["category"].lower() in categories]
+        items = [item for item in items if item["category"].lower() in categories]
     if location:
-        items = [i for i in items if location in i["location"].lower()]
+        items = [item for item in items if location in item["location"].lower()]
     if days and days > 0:
         cutoff = datetime.now().date() - timedelta(days=days)
         recent_items = []
@@ -429,7 +549,7 @@ def search():
     return render_template(
         "search.html",
         items=items,
-        query=query,
+        query=query_text,
         active_page="found",
         filters={"status": status_filter, "category": request.args.get("category", ""), "location": request.args.get("location", ""), "date_from": date_from, "date_to": date_to, "days": days or ""},
     )
@@ -437,20 +557,20 @@ def search():
 
 @app.route("/lost")
 def lost_items():
-    items = [i for i in get_public_reports() if i["status"] == "lost"]
-    query = request.args.get("q", "")
-    if query:
-        items = [i for i in items if query.lower() in i["name"].lower()]
-    return render_template("search.html", items=items, query=query, active_page="lost")
+    items = [item for item in get_public_reports() if item["status"] == "lost"]
+    query_text = request.args.get("q", "")
+    if query_text:
+        items = [item for item in items if query_text.lower() in item["name"].lower()]
+    return render_template("search.html", items=items, query=query_text, active_page="lost")
 
 
 @app.route("/found")
 def found_items():
-    items = [i for i in get_public_reports() if i["status"] == "found"]
-    query = request.args.get("q", "")
-    if query:
-        items = [i for i in items if query.lower() in i["name"].lower()]
-    return render_template("search.html", items=items, query=query, active_page="found")
+    items = [item for item in get_public_reports() if item["status"] == "found"]
+    query_text = request.args.get("q", "")
+    if query_text:
+        items = [item for item in items if query_text.lower() in item["name"].lower()]
+    return render_template("search.html", items=items, query=query_text, active_page="found")
 
 
 @app.route("/messages", methods=["GET", "POST"])
@@ -477,53 +597,55 @@ def messages():
             extension = "jpg" if attachment_file.mimetype == "image/jpeg" else "png"
             attachment_path = f"{client_id}/messages/{uuid.uuid4().hex}.{extension}"
             try:
-                supabase_data.upload("item-photos", attachment_path, content, attachment_file.mimetype)
-            except SupabaseError as error:
-                return jsonify({"error": error.message}), 503
+                save_upload(attachment_path, content)
+            except OSError:
+                return jsonify({"error": "Could not save the attachment."}), 503
         if not text and not attachment_name:
             return jsonify({"error": "Enter a message or attach a file first."}), 400
         try:
-            saved_message = supabase_data.insert("chat_messages", {
-                "client_id": client_id,
-                "item_id": item_id,
-                "message": text,
-                "attachment_name": attachment_name,
-                "attachment_path": attachment_path,
-            }) or {}
-        except SupabaseError as error:
+            message_id = execute(
+                """
+                INSERT INTO chat_messages (client_id, item_id, message, attachment_name, attachment_path)
+                VALUES (%s, %s, %s, %s, %s)
+                """,
+                (client_id, item_id, text, attachment_name, attachment_path),
+            )
+        except DbError as error:
             if attachment_path:
-                supabase_data.remove("item-photos", [attachment_path])
+                remove_uploads([attachment_path])
             return jsonify({"error": error.message}), 503
-        attachment_url = ""
-        if attachment_path:
-            try:
-                attachment_url = supabase_data.create_signed_url("item-photos", attachment_path)
-            except SupabaseError:
-                pass
         return jsonify({
             "ok": True,
             "message": {
                 "conversation": str(item_id),
                 "text": text,
                 "attachment": attachment_name,
-                "attachment_url": attachment_url,
-                "id": saved_message.get("id"),
+                "attachment_url": photo_url(attachment_path),
+                "id": message_id,
             },
         })
     try:
-        message_rows = supabase_data.select("chat_messages", {
-            "select": "item_id,message,attachment_name,created_at",
-            "client_id": f"eq.{client_id}",
-            "order": "id.desc",
-            "limit": "100",
-        })
-        claim_rows = supabase_data.select("claims", {
-            "select": "item_id,created_at",
-            "client_id": f"eq.{client_id}",
-            "order": "id.desc",
-            "limit": "100",
-        })
-    except SupabaseError:
+        message_rows = query(
+            """
+            SELECT item_id, message, attachment_name, created_at
+            FROM chat_messages
+            WHERE client_id = %s
+            ORDER BY id DESC
+            LIMIT 100
+            """,
+            (client_id,),
+        )
+        claim_rows = query(
+            """
+            SELECT item_id, created_at
+            FROM claims
+            WHERE client_id = %s
+            ORDER BY id DESC
+            LIMIT 100
+            """,
+            (client_id,),
+        )
+    except DbError:
         message_rows = []
         claim_rows = []
 
@@ -541,7 +663,7 @@ def messages():
             conversations.append({
                 "item": item,
                 "preview": latest.get("message") or latest.get("attachment_name") or "Claim submitted",
-                "time": latest.get("created_at", ""),
+                "time": as_text(latest.get("created_at", "")),
             })
 
     selected_id = request.args.get("item_id", type=int)
@@ -558,27 +680,24 @@ def messages():
     chat_messages = []
     if selected_item:
         try:
-            rows = supabase_data.select("chat_messages", {
-                "select": "id,item_id,message,attachment_name,attachment_path,created_at",
-                "client_id": f"eq.{client_id}",
-                "item_id": f"eq.{selected_item['id']}",
-                "order": "id.asc",
-                "limit": "100",
-            })
-        except SupabaseError:
+            rows = query(
+                """
+                SELECT id, item_id, message, attachment_name, attachment_path, created_at
+                FROM chat_messages
+                WHERE client_id = %s AND item_id = %s
+                ORDER BY id ASC
+                LIMIT 100
+                """,
+                (client_id, selected_item["id"]),
+            )
+        except DbError:
             rows = []
         for row in rows:
-            attachment_url = ""
-            if row.get("attachment_path"):
-                try:
-                    attachment_url = supabase_data.create_signed_url("item-photos", row["attachment_path"])
-                except SupabaseError:
-                    pass
             chat_messages.append({
-                "text": row.get("message", ""),
-                "attachment": row.get("attachment_name", ""),
-                "attachment_url": attachment_url,
-                "time": row.get("created_at", ""),
+                "text": row.get("message") or "",
+                "attachment": row.get("attachment_name") or "",
+                "attachment_url": photo_url(row.get("attachment_path")),
+                "time": as_text(row.get("created_at", "")),
             })
     return render_template(
         "messages.html",
@@ -614,31 +733,45 @@ def settings():
             extension = "jpg" if photo.mimetype == "image/jpeg" else "png"
             uploaded_photo_path = f"{client_id}/profile/{uuid.uuid4().hex}.{extension}"
             try:
-                supabase_data.upload("item-photos", uploaded_photo_path, content, photo.mimetype)
-            except SupabaseError as error:
-                flash(error.message, "error")
+                save_upload(uploaded_photo_path, content)
+            except OSError:
+                flash("Could not save the profile photo.", "error")
                 return redirect(url_for("settings", _anchor="profile"))
             new_photo_path = uploaded_photo_path
 
         try:
-            supabase_data.upsert("profiles", {
-                "client_id": client_id,
-                "name": name,
-                "email": email,
-                "username": request.form.get("username", "").strip(),
-                "phone": request.form.get("phone", "").strip(),
-                "bio": request.form.get("bio", "").strip(),
-                "photo_path": new_photo_path,
-                "updated_at": datetime.now().isoformat(timespec="seconds"),
-            }, "client_id")
-        except SupabaseError as error:
+            execute(
+                """
+                INSERT INTO profiles (client_id, name, email, username, phone, bio, photo_path, updated_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                ON DUPLICATE KEY UPDATE
+                    name = VALUES(name),
+                    email = VALUES(email),
+                    username = VALUES(username),
+                    phone = VALUES(phone),
+                    bio = VALUES(bio),
+                    photo_path = VALUES(photo_path),
+                    updated_at = VALUES(updated_at)
+                """,
+                (
+                    client_id,
+                    name,
+                    email,
+                    request.form.get("username", "").strip(),
+                    request.form.get("phone", "").strip(),
+                    request.form.get("bio", "").strip(),
+                    new_photo_path,
+                    datetime.now().isoformat(timespec="seconds"),
+                ),
+            )
+        except DbError as error:
             if uploaded_photo_path:
-                supabase_data.remove("item-photos", [uploaded_photo_path])
+                remove_uploads([uploaded_photo_path])
             flash(error.message, "error")
             return redirect(url_for("settings", _anchor="profile"))
         if old_profile.get("photo_path") and old_profile["photo_path"] != new_photo_path:
-            supabase_data.remove("item-photos", [old_profile["photo_path"]])
-        flash("Profile saved to Supabase.", "success")
+            remove_uploads([old_profile["photo_path"]])
+        flash("Profile saved.", "success")
         return redirect(url_for("settings", _anchor="profile"))
     return render_template("settings.html")
 
@@ -660,17 +793,23 @@ def submit_claim(item_id):
         abort(400)
 
     try:
-        supabase_data.insert("claims", {
-            "client_id": get_client_id(),
-            "item_id": item_id,
-            "item_name": item["name"],
-            "delivery_method": request.form.get("delivery_method", "pickup"),
-            "payment_method": request.form.get("payment_method", "GCash"),
-        })
-    except SupabaseError as error:
+        execute(
+            """
+            INSERT INTO claims (client_id, item_id, item_name, delivery_method, payment_method)
+            VALUES (%s, %s, %s, %s, %s)
+            """,
+            (
+                get_client_id(),
+                item_id,
+                item["name"],
+                request.form.get("delivery_method", "pickup"),
+                request.form.get("payment_method", "GCash"),
+            ),
+        )
+    except DbError as error:
         flash(error.message, "error")
         return redirect(url_for("item_detail", item_id=item_id))
-    flash("Claim request saved to Supabase.", "success")
+    flash("Claim request saved.", "success")
     return redirect(url_for("messages", item_id=item_id))
 
 
@@ -681,36 +820,40 @@ def report_concern(item_id):
         abort(404)
 
     try:
-        supabase_data.insert("concerns", {
-            "client_id": get_client_id(),
-            "item_id": item_id,
-            "item_name": item["name"],
-            "reason": request.form.get("reason", "Other").strip(),
-        })
-    except SupabaseError as error:
+        execute(
+            """
+            INSERT INTO concerns (client_id, item_id, item_name, reason)
+            VALUES (%s, %s, %s, %s)
+            """,
+            (
+                get_client_id(),
+                item_id,
+                item["name"],
+                request.form.get("reason", "Other").strip(),
+            ),
+        )
+    except DbError as error:
         flash(error.message, "error")
         return redirect(url_for("item_detail", item_id=item_id))
-    flash("Concern saved to Supabase.", "success")
+    flash("Concern saved.", "success")
     return redirect(url_for("item_detail", item_id=item_id))
 
-
-# ── Error handlers ────────────────────────────────────────────────────────────
 
 @app.errorhandler(404)
 def not_found(e):
     return render_template("404.html"), 404
 
 
-# ── Entry point ───────────────────────────────────────────────────────────────
-
 if __name__ == "__main__":
-    url = os.getenv("SUPABASE_URL", "NOT SET")
+    host = os.getenv("DB_HOST", "127.0.0.1")
+    database = os.getenv("DB_NAME", "hanapmo_balikko")
     print(f"\n{'='*55}")
-    print(f"  Supabase URL : {url}")
-    if "your-project-id" in url or url == "NOT SET":
-        print("  ⚠  WARNING: .env has placeholder values — auth will not work.")
-        print("  → Paste your real SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in .env")
-    else:
-        print("  ✓  Supabase URL loaded — good to go.")
+    print(f"  MySQL (XAMPP) : {host}/{database}")
+    try:
+        init_schema()
+        print("  Database tables are ready.")
+    except DbError as error:
+        print(f"  Could not reach MySQL: {error.message}")
+        print("  Start MySQL in the XAMPP Control Panel, then restart this app.")
     print(f"{'='*55}\n")
     app.run(debug=os.getenv("FLASK_DEBUG") == "1", port=5000)

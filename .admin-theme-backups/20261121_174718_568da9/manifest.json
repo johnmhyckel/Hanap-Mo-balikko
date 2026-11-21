@@ -1,0 +1,14 @@
+{
+  "templates/admin/console.html": {
+    "original_sha256": "8124af09b42e539555dcc251ce65f360c6cb72fc49627415e07d27c84d654029",
+    "updated_sha256": "ffd792461b051985b62995c782baed62bd5cee3a309a5817357e78eed63ca5b6"
+  },
+  "static/css/admin-console.css": {
+    "original_sha256": "3513cf101c5678a6c254bc8e972128d5f7b0ae51dc0b337800af008cbbd8083f",
+    "updated_sha256": "a3f2c2e23ad7bd48e155d0e28b0ff20da36764de5e58626e2b4591875d71f7ff"
+  },
+  "static/js/admin-console.js": {
+    "original_sha256": "ffb53406313858c255e73b75c56df275e589ab1d5a738f2d89dd23196b62f731",
+    "updated_sha256": "b2d3d441876705b0690a27ffca90c27114ceb3465dfb07973f0713e8f07fec73"
+  }
+}

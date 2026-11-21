@@ -1,0 +1,22 @@
+{
+  "scope": "UI only; no backend or database modifications",
+  "executed": {
+    "strict_jinja_fixture_renders": 12,
+    "all_rendered_post_forms_keep_csrf": true,
+    "duplicate_html_ids_found": false,
+    "user_text_autoescaping_checks": "passed",
+    "javascript_syntax": "node --check passed",
+    "endpoint_names": "all rendered URLs belong to existing increment endpoints"
+  },
+  "not_executed": [
+    "Real-browser visual/responsive checks",
+    "Runtime JavaScript interaction and accessibility checks",
+    "Live authentication, account mutation, export and logout regression tests",
+    "MariaDB integration"
+  ],
+  "modified_application_files": [
+    "templates/admin/console.html",
+    "static/css/admin-console.css",
+    "static/js/admin-console.js"
+  ]
+}

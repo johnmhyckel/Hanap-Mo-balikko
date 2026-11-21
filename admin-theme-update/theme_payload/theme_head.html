@@ -1,0 +1,57 @@
+<!-- HBK_ADMIN_THEME_V1_HEAD -->
+<script id="hbk-admin-theme-bootstrap">
+(function () {
+  'use strict';
+  var key = 'hanapmo.admin.theme.v1';
+  var root = document.documentElement;
+  var modes = ['light', 'dark', 'system'];
+  var media = null;
+  try { media = window.matchMedia('(prefers-color-scheme: dark)'); } catch (error) {}
+  var mode = 'system';
+  var canPersist = true;
+  try {
+    var stored = window.localStorage.getItem(key);
+    if (modes.indexOf(stored) !== -1) mode = stored;
+  } catch (error) { canPersist = false; }
+  var timer;
+  function resolved() { return mode === 'system' ? (media && media.matches ? 'dark' : 'light') : mode; }
+  function apply(next, persist, animate) {
+    mode = modes.indexOf(next) !== -1 ? next : 'system';
+    if (persist) {
+      try { window.localStorage.setItem(key, mode); canPersist = true; }
+      catch (error) { canPersist = false; }
+    }
+    if (animate) {
+      root.classList.add('admin-theme-changing');
+      window.clearTimeout(timer);
+      timer = window.setTimeout(function () { root.classList.remove('admin-theme-changing'); }, 240);
+    }
+    var theme = resolved();
+    root.setAttribute('data-admin-theme-mode', mode);
+    root.setAttribute('data-admin-theme', theme);
+    root.style.colorScheme = theme;
+    var meta = document.querySelector('meta[name="color-scheme"]');
+    if (meta) meta.content = theme;
+    if (animate) window.dispatchEvent(new CustomEvent('hanapmo:admin-theme-change', {
+      detail: { mode: mode, resolved: theme, persistent: canPersist }
+    }));
+    return theme;
+  }
+  window.HanapMoAdminTheme = {
+    getMode: function () { return mode; },
+    getResolved: resolved,
+    canPersist: function () { return canPersist; },
+    setMode: function (next) { if (modes.indexOf(next) !== -1) apply(next, true, true); }
+  };
+  apply(mode, false, false);
+  function systemChanged() { if (mode === 'system') apply(mode, false, true); }
+  if (media && media.addEventListener) media.addEventListener('change', systemChanged);
+  else if (media && media.addListener) media.addListener(systemChanged);
+  window.addEventListener('storage', function (event) {
+    if (event.key === key || event.key === null) {
+      apply(event.key === null ? 'system' : event.newValue, false, true);
+    }
+  });
+}());
+</script>
+<!-- /HBK_ADMIN_THEME_V1_HEAD -->
